@@ -10,7 +10,7 @@
 * { box-sizing: border-box }
 body, h1, h2, h3, ol { margin: 0; padding: 0 }
 body { min-height: 100dvh; background: radial-gradient(ellipse at 34% 40%, #271a3e88, transparent 58%) }
-header, .row, .brand, button, a, .field, h1, h2, #status, .count, li, b, #invitation, #booth {
+header, .row, .brand, button, a, .field, h1, h2, #status, .count, li, b {
   display: flex; align-items: center; gap: 10px;
 }
 header {
@@ -78,17 +78,13 @@ form { margin-top: 10px }
 #chat svg { width: 20px; height: 20px }
 .gift-heading { border-top: 1px solid #ffffff14; padding-top: var(--space); margin: var(--space) 0 12px }
 small { color: var(--muted); margin-left: auto; font-size: 13px }
-#gifts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 9px }
+#gifts { display: grid; grid-template-columns: repeat(auto-fit, minmax(20%, 1fr)); gap: 9px }
 #gifts button {
   flex-direction: column; gap: 4px; height: clamp(96px, 12.5vh, 118px); border-radius: 12px;
   border: 1px solid color-mix(in srgb, var(--tint) 27%, #1b1a25);
   background: linear-gradient(155deg, color-mix(in srgb, var(--tint) 13%, #191822), #1b1a25);
   padding: 0; font-size: 13px; font-weight: 600; letter-spacing: -.2px;
 }
-#gifts button:nth-child(1) { --tint: #39cfff }
-#gifts button:nth-child(2) { --tint: #ff628c }
-#gifts button:nth-child(3) { --tint: #ffbd52 }
-#gifts button:nth-child(4) { --tint: #a17bff }
 #gifts button:enabled:hover { transform: translateY(-2px); border-color: var(--tint) }
 #gifts img { width: clamp(38px, 5.2vh, 50px); filter: drop-shadow(0 3px 5px #0005) }
 b { gap: 5px; font-size: 13px; color: #ffcf6c; font-weight: 600 }
@@ -174,8 +170,7 @@ b { gap: 5px; font-size: 13px; color: #ffcf6c; font-weight: 600 }
   border-radius: 0; box-shadow: none;
   mask-image: linear-gradient(transparent, black 4%, black 83%, transparent 100%);
 }
-.play #invitation, .play [hidden], .play #error:empty, .play #status::before { display: none }
-.play #booth[data-effect] { width: 38%; left: 31%; overflow-wrap: anywhere }
+.play [hidden], .play #error:empty, .play #status::before { display: none }
 .veil {
   position: absolute; inset: 0; pointer-events: none;
   background: linear-gradient(#140b22b3, transparent 12%, transparent 65%, #10071a38 77%, #100918ed),

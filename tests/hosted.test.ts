@@ -5,8 +5,14 @@ import { request } from 'node:http'
 import test, { type TestContext } from 'node:test'
 import { exportJWK, generateKeyPair, SignJWT, type FetchImplementation } from 'jose'
 import { WebSocket } from 'ws'
+import pool from '../games/pool/server.ts'
+import type { Party } from '../games/pool/shared.ts'
 import { createHostedServer } from '../server/hosted.ts'
-import type { Message } from '../src/protocol.ts'
+import type { GameDefinition, Message, Snapshot } from '../src/protocol.ts'
+import starter from '../templates/starter/server.ts'
+import type { MeterState } from '../templates/starter/shared.ts'
+
+const registry = new Map<string, GameDefinition>([['starter', starter], ['pool', pool]])
 
 const env = {
   SUNDOWN_HOSTNAME: 'scene.example.test',
@@ -37,8 +43,8 @@ function sign(claims = {}, key = keys.privateKey) {
 async function serve(t: TestContext, playtest?: string, fetchKeys: FetchImplementation = async url => {
   assert.equal(url, `${issuer}/cdn-cgi/access/certs`)
   return Response.json({ keys: [{ ...publicKey, kid: 'local' }] })
-}) {
-  const server = createHostedServer({ ...env, SUNDOWN_PLAYTEST: playtest }, assets, fetchKeys)
+}, games?: ReadonlyMap<string, GameDefinition>) {
+  const server = createHostedServer({ ...env, SUNDOWN_PLAYTEST: playtest }, assets, fetchKeys, games)
   server.listen(0, '127.0.0.1')
   await once(server, 'listening')
   t.after(() => server.close())
@@ -68,9 +74,9 @@ async function serve(t: TestContext, playtest?: string, fetchKeys: FetchImplemen
   return { http, ws }
 }
 
-function connect(client: WebSocket) {
+function connect<S extends Snapshot = Party>(client: WebSocket) {
   const frames = on(client, 'message', { close: ['close'] })
-  async function read(): Promise<Message> {
+  async function read(): Promise<Message<S>> {
     const frame = await frames.next()
     assert.ok(!frame.done)
     const text = frame.value[0].toString()
@@ -134,6 +140,91 @@ test('authenticated legacy links redirect with the entire query string', async t
     assert.equal((await http(from, token, 'POST')).status, 405)
   }
   assert.equal((await http('/play', await sign())).status, 403)
+})
+
+test('hosted routes and redirects follow the injected registry after Access verification', async t => {
+  const { http, ws } = await serve(t, 'true', undefined, registry)
+  const token = await sign(alice)
+  const query = '?tag=a%20b&tag=c?d'
+  for (const suffix of ['', '/play']) {
+    assert.equal((await http((suffix || '/') + query, token)).location, '/starter' + suffix + query)
+    for (const slug of registry.keys()) assert.equal((await http(`/${slug}${suffix}`, token)).status, 200)
+    assert.equal((await http('/missing' + suffix)).status, 403)
+    assert.equal((await http('/missing' + suffix, token)).status, 404)
+  }
+  for (const path of ['/index.html', '/starter/', '/starter/studio', '/starter/play/other', '/pool/../starter']) {
+    assert.equal((await http(path, token)).status, 404)
+  }
+  assert.equal((await http('/starter/play', await sign())).status, 403)
+  for (const mode of ['capture', 'play']) {
+    const path = `/missing/party?${mode}`
+    await assert.rejects(once(ws(undefined, path), 'open'), /403/)
+    await assert.rejects(once(ws(token, path), 'open'), /404/)
+    await assert.rejects(once(ws(token, `/starter/party?${mode}&x`), 'open'), /403/)
+  }
+})
+
+test('two hosted games isolate subjects, handles, commands, streaks, feeds and expiry broadcasts',
+  { timeout: 8_000 }, async t => {
+    const { ws } = await serve(t, 'true', undefined, registry)
+    const token = await sign(alice)
+    const poolPlayer = connect(ws(token, play))
+    const poolView = connect(ws(await sign()))
+    const meterPlayer = connect<MeterState>(ws(token, '/starter/party?play'))
+    const meterView = connect<MeterState>(ws(await sign(), '/starter/party?capture'))
+    for (const viewer of [poolPlayer, poolView, meterPlayer, meterView]) {
+      assert.equal((await viewer.state()).count, 0)
+    }
+    poolPlayer.send(join('Mint'))
+    assert.equal((await poolPlayer.state()).self, 'Mint')
+    assert.equal((await poolView.state()).feed.length, 1)
+    await meterPlayer.reject(join('Mint'))
+    meterPlayer.send({ ...join('Mint'), text: ' LIGHT ' })
+    assert.equal((await meterPlayer.state()).self, 'Mint')
+    assert.equal((await meterView.state()).feed.length, 1)
+    await meterPlayer.reject(gift(25))
+    await poolPlayer.reject(gift(12))
+    const streak = gift(3)
+    poolPlayer.send(streak)
+    const splash = await poolView.state()
+    assert.equal(splash.guests[0].coins, 3)
+    assert.equal((await poolPlayer.state()).feed.length, 2)
+    meterPlayer.send(streak)
+    assert.equal((await meterPlayer.state()).scores.Mint, 1)
+    assert.equal((await meterView.state()).total, 1)
+    meterPlayer.send(gift(12))
+    const lit = await meterView.state()
+    assert.ok(!('self' in lit))
+    assert.equal(lit.total, 6)
+    assert.equal(lit.litUntil, lit.now + 1_000)
+    assert.equal((await meterPlayer.state()).feed.length, 3)
+    const dark = await meterView.state()
+    assert.equal(dark.litUntil, 0)
+    assert.deepEqual(dark.feed, lit.feed)
+    assert.equal((await meterPlayer.state()).litUntil, 0)
+    const dry = await poolView.state()
+    assert.equal(dry.guests[0].splashUntil, 0)
+    assert.deepEqual(dry.feed, splash.feed)
+    assert.equal((await poolPlayer.state()).guests[0].splashUntil, 0)
+    meterPlayer.send({ type: 'comment', text: 'still here' })
+    assert.equal((await meterView.state()).feed[0].text, 'still here')
+    assert.equal((await meterPlayer.state()).total, 6)
+  })
+
+test('a subject can use a different handle and burst allowance in each game', { timeout: 5_000 }, async t => {
+  const { ws } = await serve(t, 'true', undefined, registry)
+  const token = await sign(alice)
+  const first = connect(ws(token, play))
+  const second = connect<MeterState>(ws(token, '/starter/party?play'))
+  await first.state()
+  await second.state()
+  first.send(join('Mint'))
+  assert.equal((await first.state()).self, 'Mint')
+  for (let i = 0; i < 9; i++) await first.reject({})
+  assert.match(await first.reject(gift(3)), /slow|limit/i)
+  second.send({ ...join('Lime'), text: 'light' })
+  assert.equal((await second.state()).self, 'Lime')
+  assert.equal((await connect(ws(token, play)).state()).self, 'Mint')
 })
 
 test('hosted HTTP serves only capture assets; no health, Vite, simulator or write paths', async t => {

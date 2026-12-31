@@ -1,3 +1,5 @@
+import '@fontsource/barlow-condensed/latin-900-italic.css'
+
 // Paint the fixed scenery once at broadcast resolution, behind the 3D performers.
 export async function drawVenue() {
   await document.fonts.load('italic 900 160px "Barlow Condensed"')

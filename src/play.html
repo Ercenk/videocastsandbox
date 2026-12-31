@@ -1,21 +1,21 @@
 <div class="veil"></div>
 <div class="live-bar">
   <div class="identity">
-    <img src="/sun.svg" alt="">
+    <img alt="">
     <div>
-      <strong>Sundown</strong>
+      <strong data-brand></strong>
       <small id="welcome">Private playtest</small>
       <div id="self" hidden><strong></strong><b><span class="coin"></span><span id="score"></span></b></div>
     </div>
   </div>
   <span id="status" role="status">Connecting</span>
-  <span class="count" title="Players in this party"><i data-lucide="eye"></i><span id="count"></span></span>
+  <span class="count" title="Players in this room"><i data-lucide="eye"></i><span id="count"></span></span>
   <button id="audio" aria-label="Sound" aria-pressed="false"><i data-lucide="volume-x"></i></button>
 </div>
 <fieldset class="chat-area" disabled>
   <div id="error" role="alert"></div>
   <form id="join">
-    <h1>Join the party</h1>
+    <h1></h1>
     <p>Choose a public fake handle for this playtest. Don’t use your real name.</p>
     <div class="field">
       <i data-lucide="at-sign"></i>
@@ -23,15 +23,15 @@
              pattern="[A-Za-z0-9_.]+" title="1–18 letters, numbers, dots or underscores"
              autocapitalize="none" spellcheck="false" autocomplete="off">
     </div>
-    <label for="phrase">Type <em>join</em> as your first comment</label>
+    <label for="phrase">Type <em></em> as your first comment</label>
     <div class="row">
-      <input id="phrase" class="field" aria-label="Join comment" placeholder="join" maxlength="4"
+      <input id="phrase" class="field" aria-label="Join comment"
              required autocomplete="off" autocapitalize="none" spellcheck="false">
-      <button class="primary">Join party<i data-lucide="arrow-right"></i></button>
+      <button class="primary"><span></span><i data-lucide="arrow-right"></i></button>
     </div>
   </form>
   <div id="interact" hidden>
-    <ol id="feed" aria-label="Pool chat" aria-live="polite"></ol>
+    <ol id="feed" aria-live="polite"></ol>
     <form id="chat" class="row">
       <input aria-label="Comment" placeholder="Add a comment…" maxlength="100" required autocomplete="off">
       <button aria-label="Send comment"><i data-lucide="send"></i></button>

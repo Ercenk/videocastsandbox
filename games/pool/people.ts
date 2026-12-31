@@ -2,7 +2,9 @@ import {
   AmbientLight, Color, DirectionalLight, InstancedMesh, MeshStandardMaterial,
   Object3D, OrthographicCamera, Scene, SphereGeometry, TorusGeometry, WebGLRenderer,
 } from 'three'
-import { capacity } from './protocol.ts'
+import { meta } from './shared.ts'
+
+const { capacity } = meta
 
 const skins = ['#ffb887', '#ad5d40', '#f39763', '#733e38', '#e78a58', '#ffceb0']
 const shirts = ['#ff387e', '#ffb323', '#884bfb', '#00cda0', '#ff6840', '#26c7ff']

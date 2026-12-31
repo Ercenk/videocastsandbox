@@ -1,4 +1,6 @@
-import { capacity, type Party } from './protocol.ts'
+import { meta, type Party } from './shared.ts'
+import gifts from './gifts.svg?no-inline'
+import { popSound } from './sound.ts'
 import { createPeople, type Pose } from './people.ts'
 import { drawVenue } from './venue.ts'
 import './stage.css'
@@ -26,7 +28,7 @@ function celebrate(name: string, sound: () => void) {
   const toast = document.createElement('strong')
   toast.textContent = `@${name} popped champagne!`
   const bottle = new Image()
-  bottle.src = '/gifts.svg#gift2'
+  bottle.src = `${gifts}#gift2`
   bottle.alt = ''
   burst.append(toast, bottle)
   for (let i = 0; i < 96; i++) {
@@ -102,20 +104,20 @@ export function createStage() {
   }
   requestAnimationFrame(frame)
 
-  return (party: Party, initial: boolean, sound: () => void) => {
+  return (party: Party, initial: boolean) => {
     offset = party.now - performance.now()
     dj = party.dj
     seconds = -1
     waiting = party.queue.length
     const latest = party.feed[0]
-    if (!initial && latest?.action === 'pop' && latest.id !== lastId) celebrate(latest.name, sound)
+    if (!initial && latest?.action === 'pop' && latest.id !== lastId) celebrate(latest.name, popSound)
     lastId = latest?.id
     if (!party.guests.length) document.querySelector('#fx')!.replaceChildren()
     leaderboard(party.hosts)
     if (dj) booth.dataset.effect = 'dj'
     else delete booth.dataset.effect
     banner.textContent = dj ? `DJ @${dj.name}` : 'SUNDOWN'
-    invite.lastChild!.textContent = party.guests.length === capacity ? ' Party full' : ' Comment to join'
+    invite.lastChild!.textContent = party.guests.length === meta.capacity ? ' Party full' : ' Comment to join'
     names.replaceChildren()
     displayed = []
     // Use the unoccupied pool spots first, then move deck guests if every float is VIP.

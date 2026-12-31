@@ -1,53 +1,38 @@
-import { capacity } from '../src/protocol.ts'
+import type { GameDefinition, GameRoom, Snapshot } from '../src/protocol.ts'
 import { parseCommand } from './adapter.ts'
-import { Room as SceneRoom } from './scene.ts'
 
-export class Room {
-  private scene = new SceneRoom()
+export type Seed = (room: GameRoom, now: number) => void
+
+export class Room<S extends Snapshot> {
+  private readonly game: GameDefinition<S>
+  private scene: GameRoom<S>
+
+  constructor(game: GameDefinition<S>, seed?: Seed, now = Date.now()) {
+    this.game = game
+    this.scene = game.createRoom('studio')
+    seed?.(this.scene, now)
+    this.scene.expire(now)
+  }
 
   receive(input: unknown, now: number): boolean {
     const entry = parseCommand(input)
     switch (entry.type) {
       case 'reset':
         if (!this.scene.size) return false
-        this.scene = new SceneRoom()
+        this.scene = this.game.createRoom('studio')
         return true
-      case 'fill':
-        if (this.scene.size === capacity) return false
-        for (let i = 1; this.scene.size < capacity; i++) this.scene.join(`sun${i}`, now)
+      case 'fill': {
+        const { capacity } = this.game.meta
+        if (this.scene.size >= capacity) return false
+        for (let i = 1; this.scene.size < capacity; i++) this.scene.join(`player${i}`, now)
         return true
+      }
       default:
         return this.scene.receive(entry, now)
     }
   }
 
   expire(now: number) { return this.scene.expire(now) }
+  nextDeadline() { return this.scene.nextDeadline() }
   snapshot(now: number) { return this.scene.snapshot(now) }
-}
-
-export function seededRoom(now: number): Room {
-  const room = new Room()
-  let at = now - 86_000
-  function comment(name: string, text: string) {
-    room.receive({ type: 'comment', name, text }, at)
-    at += 4_000
-  }
-  function gift(name: string, coins: number) {
-    room.receive({ type: 'gift', name, coins, final: true, streakId: `seed-${at}` }, at)
-    at += 4_000
-  }
-  comment('coral', 'First one in!')
-  gift('mango', 12)
-  gift('indigo', 120)
-  comment('lilac', 'Love this track')
-  gift('papaya', 3)
-  gift('bluejay', 48)
-  comment('saffron', 'Save me a float')
-  gift('peach', 24)
-  gift('coral', 75)
-  comment('lime', 'Sunset swim!')
-  gift('lilac', 15)
-  comment('indigo', 'Turn it up!')
-  room.expire(now)
-  return room
 }

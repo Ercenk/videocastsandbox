@@ -5,7 +5,8 @@
 !vite.config.ts
 !index.html
 !src/**
-!public/**
+!games/**
+!server/games.ts
 !server/hosted.ts
 !server/input.ts
 !server/play.ts

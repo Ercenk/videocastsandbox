@@ -29,6 +29,10 @@ try {
   }
   await studio.goto(url)
   await studio.getByText('Connected', { exact: true }).waitFor()
+  assert.equal((await studio.request.get(url + '/missing/studio')).status(), 404)
+  assert.equal(await studio.locator('#capture-link').getAttribute('href'), '/pool')
+  await studio.goto(url + '/pool/studio')
+  await studio.getByText('Connected', { exact: true }).waitFor()
   await studio.getByRole('button', { name: 'Sound off' }).click()
   await studio.getByRole('button', { name: 'Sound on' }).click()
   await output.addInitScript(() => {
@@ -39,7 +43,7 @@ try {
       }
     }
   })
-  await output.goto(url + '/?capture')
+  await output.goto(url + '/pool')
   assert.equal(await output.locator('button, input').count(), 0)
   assert.deepEqual(await output.locator('#scene').boundingBox(), { x: 0, y: 0, width: 1080, height: 1920 })
   await studio.getByLabel('Username', { exact: true }).fill('nova')
@@ -58,7 +62,7 @@ try {
   await output.evaluate(() => window.captureSocket.close())
   await output.waitForFunction(() => window.captureSocket.readyState === WebSocket.OPEN)
   studio.on('dialog', d => d.accept())
-  await studio.getByRole('button', { name: 'Reset party' }).click()
+  await studio.getByRole('button', { name: 'Reset room' }).click()
   await output.waitForFunction(() => document.querySelectorAll('[data-guest]').length === 0)
   // Serve the actual hosted build via intercepted HTTPS. No network or Access account needed.
   const hosted = await browser.newPage()
@@ -69,7 +73,7 @@ try {
   })
   await hosted.routeWebSocket('**/*', ws => {
     assert.equal(ws.url(), 'wss://scene.example.test/pool/party?capture')
-    ws.send(JSON.stringify({ type: 'state', now: Date.now(), guests: [], hosts: [], queue: [], dj: null, feed: [] }))
+    ws.send(JSON.stringify({ type: 'state', now: Date.now(), count: 0, guests: [], hosts: [], queue: [], dj: null, feed: [] }))
   })
   await hosted.goto('https://scene.example.test/pool')
   await hosted.locator('#wall li').first().waitFor()

@@ -1,12 +1,20 @@
+import { existsSync } from 'node:fs'
 import type { HttpServer } from 'vite'
 import { WebSocket, WebSocketServer } from 'ws'
-import type { Message } from '../src/protocol.ts'
+import type { GameDefinition, Message } from '../src/protocol.ts'
 import { InputError } from './adapter.ts'
-import { seededRoom } from './room.ts'
+import { games } from './games.ts'
+import { Room, type Seed } from './room.ts'
 import { roomClock } from './scene.ts'
 
-export function attachParty(server: HttpServer) {
-  const room = seededRoom(Date.now())
+const seeds = new Map<string, Seed>()
+for (const slug of games.keys()) {
+  const source = new URL(`../games/${slug}/studio.ts`, import.meta.url)
+  if (existsSync(source)) seeds.set(slug, (await import(source.href)).default)
+}
+
+function studio(slug: string, game: GameDefinition) {
+  const room = new Room(game, seeds.get(slug))
   const sockets = new WebSocketServer({ noServer: true, maxPayload: 8192 })
   const { broadcast, stop } = roomClock(room, state => {
     const data = JSON.stringify(state)
@@ -14,16 +22,25 @@ export function attachParty(server: HttpServer) {
       if (client.readyState === WebSocket.OPEN) client.send(data)
     }
   })
+  return { room, sockets, broadcast, stop }
+}
 
+export function attachParty(server: HttpServer, registry: ReadonlyMap<string, GameDefinition> = games) {
+  const first = registry.keys().next().value
+  if (!first) throw new Error('Register at least one game.')
+  const studios = new Map(Array.from(registry, ([slug, game]) => [slug, studio(slug, game)]))
   server.once('close', () => {
-    stop()
-    sockets.close()
+    for (const session of studios.values()) {
+      session.stop()
+      session.sockets.close()
+    }
   })
   server.on('upgrade', (request, socket, head) => {
-    const url = URL.parse(request.url ?? '/', 'http://127.0.0.1')
-    if (url?.pathname !== '/party') {
+    const route = /^(?:\/([^/?]+))?\/party(\?capture)?$/.exec(request.url ?? '')
+    const session = route && studios.get(route[1] ?? first)
+    if (!session) {
       const protocol = request.headers['sec-websocket-protocol']
-      if (url?.pathname === '/' && (protocol === 'vite-hmr' || protocol === 'vite-ping')) return
+      if (request.url?.split('?', 1)[0] === '/' && (protocol === 'vite-hmr' || protocol === 'vite-ping')) return
       socket.destroy()
       return
     }
@@ -33,7 +50,8 @@ export function attachParty(server: HttpServer) {
       socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n')
       return
     }
-    const capture = url.searchParams.has('capture')
+    const { room, sockets, broadcast } = session
+    const capture = !!route[2]
     sockets.handleUpgrade(request, socket, head, client => {
       client.on('error', () => client.terminate())
       const now = Date.now()

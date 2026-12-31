@@ -1,10 +1,14 @@
-# Private scene on alien
+# Private LIVE game host on alien
 
-`https://umre.ercenk.com/` is a private scene with an optional invitation-only playtest.
+[Local setup](README.md) · [Routes and isolation](docs/architecture.md#routes-and-modes) ·
+[First deployment](#first-deployment-on-alien) · [Updates](#update-an-existing-checkout) ·
+[Invite testers](#run-a-pool-playtest) · [Rollback](#rollback) · [Troubleshooting](#troubleshooting)
+
+`https://umre.ercenk.com/` is a private game host with optional invitation-only playtests.
 The operator deploys over SSH on **alien**. These instructions do not provision DNS,
 Access, Tunnel or Traefik.
-The broadcast PC runs the browser and renders WebGL. The container serves `dist-hosted`
-and one empty, in-memory room from a **single Node process**. It contains neither the
+The broadcast PC renders the selected game in a browser. The container serves `dist-hosted`
+and an isolated in-memory room per game from a **single Node process**. It contains neither the
 Vite server nor the rehearsal command handlers. There is no live TikTok integration,
 money, or real gifting.
 
@@ -13,10 +17,26 @@ money, or real gifting.
 | Broadcast / observers | `https://umre.ercenk.com/pool` | `wss://umre.ercenk.com/pool/party?capture` (read-only) |
 | Approved testers | `https://umre.ercenk.com/pool/play` | `wss://umre.ercenk.com/pool/party?play` (opt-in only) |
 
-These paths use the configured origin. No new hostname is needed. After Access
-checks, `/` redirects to `/pool` and `/play` to `/pool/play` (HTTP 302, preserving
-the query string). The old hosted `/party` socket is not accepted; reload any
-already-open windows after deployment. Keep the local studio on loopback only.
+These are the routes for Pool, currently the only registered game. Each entry in
+`games/registry.ts` gets `/<slug>`, `/<slug>/play` and `/<slug>/party` with the
+same `?capture` / `?play` split. Unknown games have no room. After Access checks,
+`/` and `/play` redirect to the first registered game (currently `/pool` and
+`/pool/play`) with HTTP 302 and the original query. The unscoped hosted `/party`
+socket is not accepted. Keep `/<slug>/studio` on loopback only.
+
+## Publish another game
+
+Follow the [authoring steps](docs/authoring.md), preview the new local studio
+and capture, and run both builds and the tests. Publish its folder and the one
+registry entry together on `main`. The same `./deploy.sh` rebuilds all games,
+including their browser assets and registered Node modules. No per-game hostname,
+environment file, network, service or router is required. Do not register the
+starter itself for production. Keep the existing `SUNDOWN_*` settings.
+
+All games share one Access policy and one playtest flag. State, handles, burst
+limits, timers, streak IDs, scores and viewers are separate **per game**. A tester
+can choose a different alias in each. A service restart loses every room.
+Schedule releases between sessions and reload open browser windows afterward.
 
 ## Operator setup
 
@@ -62,14 +82,17 @@ docker network inspect frontend >/dev/null
 cp -n .env.example .env
 ```
 
-Edit `.env` locally on alien. Keep `SUNDOWN_HOSTNAME=umre.ercenk.com`. Set
+Edit the ignored `.env` locally on alien using [.env.example](.env.example).
+Keep `SUNDOWN_HOSTNAME=umre.ercenk.com`. Set
 `SUNDOWN_ACCESS_TEAM_DOMAIN` to the lowercase team domain ending in `.cloudflareaccess.com`
 (no scheme or path), and `SUNDOWN_ACCESS_AUD` to this application's AUD tag. All three
 values are required. No Cloudflare credentials, session cookies or private keys are needed.
 Do not commit `.env`. If changing hostname, update Access, DNS, Tunnel Host and TLS name together.
+Existing installs keep the `SUNDOWN_*` names and the `scene` service in
+[compose.yaml](compose.yaml). Do not replace an existing `.env` with the example.
 
 Leave `SUNDOWN_PLAYTEST=false` for capture only. **Only** `SUNDOWN_PLAYTEST=true`
-enables play. After checking the Access allowlist, set it in `.env` and run:
+enables play for all registered games. After checking the Access allowlist, set it in `.env` and run:
 
 ```sh
 ./deploy.sh
@@ -78,28 +101,41 @@ enables play. After checking the Access allowlist, set it in `.env` and run:
 The service runs as `node` with a read-only filesystem, no Linux capabilities, and no
 published ports. Traefik uses container port `8080`. The internal probe runs only on the
 container's own `127.0.0.1:8081`; it checks process readiness, not external Access availability.
+
 ## Update an existing checkout
 
-After a push to `main`, run the same command from the clone on alien:
+After a push to `main`, enter the clone on alien. Before updating a healthy
+installation, record its revision and tag the running image locally for
+[rollback](#rollback). Run these commands from the clone, not its parent:
 
 ```sh
-cd videocastsandbox
+git rev-parse HEAD
+docker compose ps
+docker image tag "$(docker compose images -q scene)" sundown-rooftop:previous
 ./deploy.sh
 ```
 
-The script checks the branch, expected GitHub origin, tracked changes and ignored
+Only replace `previous` with a **verified healthy** image. If the service is
+missing or unhealthy, stop and investigate instead of overwriting the fallback.
+The [script](deploy.sh) checks the branch, expected GitHub origin, tracked changes and ignored
 `.env`. It fetches only `origin/main`, refuses local-only commits and fast-forwards
 without resetting or stashing. It then validates Compose, rebuilds and recreates
 as needed, waits up to 120 seconds for health and prints status. It does not
 overwrite `.env` or change Access, DNS or the tunnel. Recreating the service
-ends the current playtest, so schedule updates between runs.
+ends all current playtests, so schedule updates between runs.
 
 On failure, stop and inspect `git status`, `docker compose ps -a` and
 `docker compose logs --tail=50 scene`. A fast-forward is not rolled back if
 the build or health check fails. Resolve the cause and rerun `./deploy.sh`.
 `docker compose down` stops the service without deleting the shared network.
 
-## Run a playtest
+## Run a Pool playtest
+
+**Invitation to share after verification:** Open `https://umre.ercenk.com/pool/play`
+in a browser, sign in with the invited email and choose a made-up handle.
+Type `join`, then tap **Join party**. Post in the bottom comment box or tap the
+gift icon. All gifts are simulated. Your handle and messages are visible to
+others; never type personal details. Refresh to reconnect, not to rename yourself.
 
 1. Share **`https://umre.ercenk.com/pool/play`** only with approved testers. After Access
    sign-in, choose a fake handle (1–18 ASCII letters, digits, dots or underscores)
@@ -114,13 +150,14 @@ the build or health check fails. Resolve the cause and rerun `./deploy.sh`.
    in the room and may appear on air. Ask testers not to enter personal information.
    The app does not save or broadcast sign-in emails or subjects; it uses a temporary
    per-run key to match a returning tester. Cloudflare handles authentication separately.
-3. Each identity can burst up to 10 commands across tabs, recovering one per second.
+3. Each identity can burst up to 10 commands per game across tabs, recovering
+   one per second. Invalid attempts also use this allowance.
    A completed streak counts once per person. Each person can send up to 1,024 accepted
    gifts per run and have at most three waiting DJ turns; at most 80 turns can wait
    across the room. Rejected gifts do not add points. There are no hosted reset,
    fill, moderation or impersonation controls.
-4. **A run lasts until the process stops.** `docker compose restart scene` clears the
-   room, names, rankings and streak history. Do not scale replicas. To finish testing,
+4. **A run lasts until the process stops.** `docker compose restart scene` clears
+   every game's room, names, rankings and streak history. Do not scale replicas. To finish testing,
    remove tester addresses from Access, set `SUNDOWN_PLAYTEST=false`, then run
    `docker compose up -d --force-recreate scene` to apply the flag and drop connections.
    A restart alone does not apply changes to `.env`.
@@ -146,7 +183,47 @@ the build or health check fails. Resolve the cause and rerun `./deploy.sh`.
   and a state frame, and no simulator controls appear. Capture **only that window** in
   the broadcast software. Keep login and renewal screens off air; renew Access and
   reload off air if the session expires.
-- For local verification with Node 24: `npm ci`, `npm test`, `npm run build:hosted`,
-  then `node tests/playtest.mjs` with Edge installed (or set `BROWSER=chrome`).
-  Tests sign synthetic assertions locally; they need no Cloudflare account. `npm run dev`
-  and `npm start` are loopback rehearsal commands, **not** production entrypoints.
+- Run the [local checks](README.md#checks) before publishing. They do not
+  replace the signed-out and signed-in checks above. `npm run dev` and
+  `npm start` are loopback rehearsal commands, **not** production entrypoints.
+
+## Rollback
+
+There is no automatic rollback. If the build failed before recreation, check
+`docker compose ps -a` and `docker compose images scene` first: the old service
+may still be healthy. Do not restart it merely because Git advanced.
+
+For an urgent **image-only** rollback, use the saved `previous` tag only if the
+current Compose file, routes and environment are compatible with that release.
+Confirm the tag exists, then run from the clone on alien:
+
+```sh
+docker image inspect sundown-rooftop:previous --format '{{.Id}}'
+docker compose config --quiet
+docker image tag sundown-rooftop:previous sundown-rooftop:local
+docker compose up -d --no-build --pull never --force-recreate --wait --wait-timeout 120 scene
+docker compose ps
+```
+
+Stop on an error. Recheck health, Access, capture and the tester page using
+the restored version's URLs. This replaces the container, **not** the checkout,
+configuration or data. No image can recover the previous in-memory sessions.
+Do not rerun `./deploy.sh` against a known-bad `main`: it rebuilds that revision.
+
+If the tag is missing, the configuration changed, or a durable rollback is
+needed, publish a reviewed fix or revert **as a new commit on `main`**. Restore
+compatible operator settings locally without committing them. Then run
+`./deploy.sh` and repeat [verification](#verify-before-broadcasting). Do not
+reset the deployment checkout, force-push or disable Access to recover.
+
+## Troubleshooting
+
+| Symptom | First checks |
+| --- | --- |
+| Update script refuses the checkout | Inspect `git status --short --branch`, `git remote get-url origin`, `git check-ignore .env` and `git log --oneline origin/main..HEAD`. Resolve local work separately; the script neither stashes nor discards changes. |
+| Compose cannot start or health times out | Check required variables with `docker compose config --quiet`, confirm `docker network inspect frontend` succeeds, then inspect `docker compose ps -a` and `docker compose logs --tail=50 scene`. A missing game import can fail only at Node startup if it was not packaged. |
+| Internal probe works but the browser cannot reach the page | Check the tunnel connector, `frontend` network, Traefik router and certificate. The configured host, forwarded Host and TLS origin name must agree. Leave certificate verification on. |
+| Access loop, 403 or WebSocket never reaches 101 | Sign in again off air. Confirm the invited account, exact team domain and application AUD, key endpoint connectivity, preserved assertion and upgrade headers, and same HTTPS origin. Never paste the assertion or cookies into logs or tickets. |
+| Capture works but a tester gets 404 | Check exact case and no trailing slash, the deployed registry, and `SUNDOWN_PLAYTEST=true`. After changing `.env`, recreate the service; `restart` does not reread it. Reload old pages after a socket path change. |
+| Empty room, no controls or no sound | Hosted rooms start empty. `/<slug>` is deliberately read-only; use `/<slug>/play` on the same host. Studio seeds never cross over. Pool needs WebGL 2 and a click to enable audio; silent games omit the toggle. |
+| Handle taken, room full or gift rejected | Use the original signed-in identity. A disconnected player retains their seat. Wait for the burst allowance or a DJ slot; do not restart during a session to fix one person's limit. |

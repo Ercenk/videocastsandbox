@@ -1,5 +1,3 @@
-export const capacity = 80
-
 export type Entry =
   | { type: 'comment'; name: string; text: string }
   | { type: 'gift'; name: string; streakId: string; coins: number; final: boolean }
@@ -10,33 +8,52 @@ export type PlayCommand =
   | { type: 'comment'; text: string }
   | { type: 'gift'; streakId: string; coins: number }
 
-export type Action = 'splash' | 'vip' | 'pop' | 'dj'
-
-export interface Guest {
-  name: string
-  coins: number
-  joinedAt: number
-  vipUntil: number
-  splashUntil: number
-}
-
 export interface Activity {
   id: string
   at: number
   name: string
-  action: Action | 'comment'
+  action: string
   text: string
   coins: number
 }
 
-export interface Party {
+export interface Snapshot {
   type: 'state'
   now: number
-  guests: Guest[]
-  hosts: Guest[]
-  dj: { name: string; until: number } | null
-  queue: string[]
+  count: number
   feed: Activity[]
 }
 
-export type Message = (Party & { self?: string | null }) | { type: 'error'; message: string }
+export type Message<S extends Snapshot = Snapshot> = (S & { self?: string | null }) | { type: 'error'; message: string }
+
+export interface GameMeta {
+  title: string
+  brand: string
+  capacity: number
+  join: { word: string; title: string; button: string; chat: string }
+  gifts: readonly { label: string; coins: number; hint: string; tint: string }[]
+}
+
+export interface GameRoom<S extends Snapshot = Snapshot> {
+  readonly size: number
+  has(name: string): boolean
+  join(name: string, now: number): void
+  receive(entry: Entry, now: number): boolean
+  expire(now: number): boolean
+  nextDeadline(): number | undefined
+  snapshot(now: number): S
+}
+
+export interface GameDefinition<S extends Snapshot = Snapshot> {
+  meta: GameMeta
+  createRoom(mode: 'studio' | 'hosted'): GameRoom<S>
+}
+
+export interface GameClient<S extends Snapshot = Snapshot> {
+  meta: GameMeta
+  icon: string
+  giftIcon(index: number): string
+  score(state: S, name: string): number
+  mount(root: HTMLElement): (state: S, initial: boolean) => void
+  toggleSound?(): Promise<boolean>
+}

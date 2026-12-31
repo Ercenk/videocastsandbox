@@ -4,7 +4,8 @@ import { createServer, type IncomingMessage } from 'node:http'
 import { extname, join } from 'node:path'
 import { createRemoteJWKSet, customFetch, jwtVerify, type FetchImplementation } from 'jose'
 import { WebSocket, WebSocketServer } from 'ws'
-import type { Message, Party } from '../src/protocol.ts'
+import type { GameDefinition, Message, Snapshot } from '../src/protocol.ts'
+import { games } from './games.ts'
 import { InputError } from './input.ts'
 import { Playtest } from './play.ts'
 import { roomClock } from './scene.ts'
@@ -28,8 +29,18 @@ function readScene() {
   return assets
 }
 
+function hostedParty(game: GameDefinition) {
+  const party = new Playtest(game)
+  const viewers = new Set<(state: Snapshot) => void>()
+  const clock = roomClock(party.room, state => {
+    for (const publish of viewers) publish(state)
+  })
+  return { party, viewers, ...clock }
+}
+
 export function createHostedServer(
   env: NodeJS.ProcessEnv, assets: ReadonlyMap<string, Buffer>, fetchKeys?: FetchImplementation,
+  registry: ReadonlyMap<string, GameDefinition> = games,
 ) {
   const host = env.SUNDOWN_HOSTNAME
   const team = env.SUNDOWN_ACCESS_TEAM_DOMAIN
@@ -43,6 +54,9 @@ export function createHostedServer(
   if (!audience || /\s/.test(audience)) throw new Error('Set SUNDOWN_ACCESS_AUD to the application AUD.')
   if (!assets.has('/index.html')) throw new Error('Missing hosted scene. Run npm run build:hosted.')
 
+  const first = registry.keys().next().value
+  if (!first) throw new Error('Register at least one game.')
+  const parties = new Map(Array.from(registry, ([slug, game]) => [`/${slug}`, hostedParty(game)]))
   const issuer = `https://${team}`
   const keys = createRemoteJWKSet(new URL('/cdn-cgi/access/certs', issuer), { [customFetch]: fetchKeys })
   const enabled = env.SUNDOWN_PLAYTEST === 'true'
@@ -71,14 +85,15 @@ export function createHostedServer(
     res.setHeader('X-Content-Type-Options', 'nosniff')
     const url = req.url ?? ''
     const path = url.split('?', 1)[0]
-    const play = enabled && (path === '/pool/play' || path === '/play')
+    const play = enabled && (path === '/play' || (path.endsWith('/play') && parties.has(path.slice(0, -5))))
     if (!await authorize(req, play)) return res.writeHead(403).end()
     if (req.method !== 'GET' && req.method !== 'HEAD') return res.writeHead(405, { Allow: 'GET, HEAD' }).end()
     if (path === '/' || path === '/play') {
-      const target = path === '/' ? '/pool' : '/pool/play'
+      const target = path === '/' ? `/${first}` : `/${first}/play`
       return res.writeHead(302, { Location: target + url.slice(path.length) }).end()
     }
-    const name = path === '/pool' || play ? '/index.html' : path
+    if (path === '/index.html') return res.writeHead(404).end()
+    const name = parties.has(path) || play ? '/index.html' : path
     const data = assets.get(name)
     const type = mime.get(extname(name))
     if (!data || !type) return res.writeHead(404).end()
@@ -87,24 +102,26 @@ export function createHostedServer(
   })
 
   const sockets = new WebSocketServer({ noServer: true, maxPayload: 8192 })
-  const party = new Playtest()
-  const { room } = party
-  const viewers = new Set<(state: Party) => void>()
-  const { broadcast, stop } = roomClock(room, state => {
-    for (const publish of viewers) publish(state)
-  })
   server.once('close', () => {
-    stop()
+    for (const session of parties.values()) session.stop()
     sockets.close()
   })
   server.on('upgrade', async (req, socket, head) => {
     socket.on('error', () => socket.destroy())
-    const play = enabled && req.url === '/pool/party?play'
-    const access = await authorize(req, play)
-    if (!access || (!play && req.url !== '/pool/party?capture') || req.headers.origin !== `https://${host}`) {
+    const route = /^(\/[^/?]+)\/party\?(play|capture)$/.exec(req.url ?? '')
+    const session = route && parties.get(route[1])
+    const play = enabled && route?.[2] === 'play'
+    const access = await authorize(req, play && !!session)
+    if (!access || (!play && route?.[2] !== 'capture') || req.headers.origin !== `https://${host}`) {
       socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n')
       return
     }
+    if (!session) {
+      socket.end('HTTP/1.1 404 Not Found\r\nConnection: close\r\n\r\n')
+      return
+    }
+    const { party, viewers, broadcast } = session
+    const { room } = party
     sockets.handleUpgrade(req, socket, head, client => {
       const { id, until } = access
       client.on('error', () => client.terminate())
@@ -116,7 +133,7 @@ export function createHostedServer(
         if (client.bufferedAmount > 256 * 1024) return client.terminate()
         client.send(JSON.stringify(message))
       }
-      const publish = (state: Party) => send(id === null ? state : { ...state, self: party.self(id) })
+      const publish = (state: Snapshot) => send(id === null ? state : { ...state, self: party.self(id) })
       viewers.add(publish)
       client.on('close', () => {
         clearTimeout(expiry)

@@ -1,19 +1,22 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { capacity } from '../src/protocol.ts'
-import { Room, seededRoom } from '../server/room.ts'
+import pool from '../games/pool/server.ts'
+import seed from '../games/pool/studio.ts'
+import { Room } from '../server/room.ts'
 
+const { capacity } = pool.meta
 const now = 1_800_000_000_000
 const gift = (name: string, coins: number, streakId = '1', final = true) =>
   ({ type: 'gift', name, coins, streakId, final })
 const comment = (name: string, text = 'hello') => ({ type: 'comment', name, text })
 
 test('comment and gift aliases refer to the first display name', () => {
-  const room = new Room()
+  const room = new Room(pool)
   room.receive(comment(' @Mint.tea_1 ', ' Hi! '), now)
   room.receive(gift('mint.TEA_1', 30), now + 1)
   const { guests, feed } = room.snapshot(now + 1)
   assert.equal(guests.length, 1)
+  assert.equal(room.snapshot(now + 1).count, 1)
   assert.equal(guests[0].coins, 30)
   assert.equal(guests[0].joinedAt, now)
   assert.deepEqual(feed.map(event => event.name), ['Mint.tea_1', 'Mint.tea_1'])
@@ -23,7 +26,7 @@ test('comment and gift aliases refer to the first display name', () => {
 })
 
 test('invalid inputs never reserve seats or streak IDs', () => {
-  const room = new Room()
+  const room = new Room(pool)
   for (const input of [
     null, [], 'reset', {}, { type: 'unknown' }, { type: 'comment', name: 123, text: 'ok' },
     ...['', '@', '@@x', 'x-y', 'x y', 'x'.repeat(19)].map(name => comment(name)),
@@ -40,7 +43,7 @@ test('invalid inputs never reserve seats or streak IDs', () => {
 })
 
 test('only one completed streak per viewer counts, even with updated totals', () => {
-  const room = new Room()
+  const room = new Room(pool)
   assert.equal(room.receive(gift('mint', 50, 'abc', false), now), false)
   assert.equal(room.snapshot(now).guests.length, 0)
   assert.equal(room.receive(gift('mint', 100, 'abc'), now), true)
@@ -54,7 +57,7 @@ test('only one completed streak per viewer counts, even with updated totals', ()
 })
 
 test('rank by lifetime coins, but trigger effects by individual streak total', () => {
-  const room = new Room()
+  const room = new Room(pool)
   for (let i = 0; i < 4; i++) room.receive(gift('mint', 25, String(i)), now)
   for (const coins of [4, 99, 30, 1, 5, 29]) room.receive(gift(`p${coins}`, coins), now)
   const { dj, hosts, feed } = room.snapshot(now)
@@ -66,23 +69,26 @@ test('rank by lifetime coins, but trigger effects by individual streak total', (
 })
 
 test('splashes and VIP expire independently and refreshed VIP lasts a full 20 s', () => {
-  const room = new Room()
+  const room = new Room(pool)
   room.receive(gift('mint', 4), now)
   room.receive(gift('mint', 5, '2'), now)
   room.receive(gift('mint', 29, '3'), now + 1_000)
+  assert.equal(room.nextDeadline(), now + 3_000)
   assert.equal(room.expire(now + 2_999), false)
   assert.equal(room.expire(now + 3_000), true)
   const { guests } = room.snapshot(now + 3_000)
   assert.equal(guests[0].splashUntil, 0)
   assert.equal(guests[0].vipUntil, now + 21_000)
+  assert.equal(room.nextDeadline(), now + 21_000)
   assert.equal(room.expire(now + 20_999), false)
   assert.equal(room.expire(now + 21_000), true)
   assert.equal(room.snapshot(now + 21_000).guests[0].vipUntil, 0)
   assert.equal(room.expire(now + 21_001), false)
+  assert.equal(room.nextDeadline(), undefined)
 })
 
 test('DJ turns follow the FIFO clock, including after a delayed timer', () => {
-  const room = new Room()
+  const room = new Room(pool)
   for (const name of ['mint', 'kiwi', 'sun']) room.receive(gift(name, 100), now)
   assert.deepEqual(room.snapshot(now).queue, ['kiwi', 'sun'])
   assert.equal(room.expire(now + 14_999), false)
@@ -90,12 +96,13 @@ test('DJ turns follow the FIFO clock, including after a delayed timer', () => {
   const second = room.snapshot(now + 15_000)
   assert.deepEqual(second.dj, { name: 'kiwi', until: now + 30_000 })
   assert.deepEqual(second.queue, ['sun'])
+  assert.equal(room.nextDeadline(), now + 30_000)
   assert.equal(room.expire(now + 46_000), true)
   assert.equal(room.snapshot(now + 46_000).dj, null)
 })
 
 test('fill tops up without evicting viewers; reset clears activity, timers and dedupe', () => {
-  const room = new Room()
+  const room = new Room(pool)
   room.receive(gift('mint', 100), now)
   room.receive(gift('kiwi', 100), now)
   assert.equal(room.receive({ type: 'fill' }, now), true)
@@ -106,12 +113,13 @@ test('fill tops up without evicting viewers; reset clears activity, timers and d
   room.receive(comment('Mint'), now)
   assert.equal(room.snapshot(now).feed[0].name, 'mint')
   room.receive({ type: 'reset' }, now)
-  assert.deepEqual(room.snapshot(now), new Room().snapshot(now))
+  assert.deepEqual(room.snapshot(now), new Room(pool).snapshot(now))
+  assert.equal(room.nextDeadline(), undefined)
   assert.equal(room.receive(gift('mint', 100), now), true)
 })
 
 test('boot has nine guests, populated ranks, varied aged feed and no live effects', () => {
-  const room = seededRoom(now)
+  const room = new Room(pool, seed, now)
   const state = room.snapshot(now)
   assert.equal(state.guests.length, 9)
   assert.equal(state.hosts.length, 5)

@@ -4,31 +4,20 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0d0d14">
-  <title>Sundown · Rooftop Pool Party</title>
-  <link rel="icon" href="/sun.svg">
+  <title>LIVE</title>
+  <link rel="icon" href="data:,">
   <script type="module" src="/src/main.ts"></script>
 </head>
 <body>
   <main>
-    <section id="scene" aria-label="Rooftop Pool Party">
-      <canvas id="venue" width="1080" height="1920"></canvas>
-      <div id="wall">
-        <h2><i data-lucide="crown"></i>VIP Table Hosts</h2>
-        <ol></ol>
-      </div>
-      <canvas id="people" width="1080" height="1920"></canvas>
-      <div id="names"></div>
-      <div id="booth"><span></span><strong></strong><span></span></div>
-      <div id="invitation"><i data-lucide="message-circle"></i> Comment to join</div>
-      <div id="fx"></div>
-    </section>
+    <section id="scene"></section>
   </main>
   <template id="studio">
     <header>
-      <div class="brand"><img src="/sun.svg" alt="">Sundown</div>
+      <div class="brand"><img alt=""><span data-brand></span></div>
       <span class="subtitle">Rehearsal studio</span>
       <button id="audio" aria-pressed="false"><i data-lucide="volume-x"></i><span>Sound off</span></button>
-      <a href="/?capture" target="_blank" rel="noopener"><i data-lucide="scan"></i>Open capture<i data-lucide="arrow-up-right"></i></a>
+      <a id="capture-link" target="_blank" rel="noopener"><i data-lucide="scan"></i>Open capture<i data-lucide="arrow-up-right"></i></a>
     </header>
     <aside>
       <section class="card">
@@ -64,7 +53,7 @@
           <h2><i data-lucide="activity"></i>Activity</h2>
           <div class="count"><i data-lucide="users-round"></i><span id="count"></span></div>
           <button id="fill" disabled><i data-lucide="user-round-plus"></i>Fill crowd</button>
-          <button id="reset" disabled title="Reset party" aria-label="Reset party"><i data-lucide="rotate-ccw"></i></button>
+          <button id="reset" disabled title="Reset room" aria-label="Reset room"><i data-lucide="rotate-ccw"></i></button>
         </div>
         <ol id="feed" aria-live="polite"></ol>
       </section>

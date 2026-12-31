@@ -3,31 +3,35 @@ import { on, once } from 'node:events'
 import { createServer } from 'node:http'
 import test, { type TestContext } from 'node:test'
 import { WebSocket } from 'ws'
-import type { Message, Party } from '../src/protocol.ts'
+import pool from '../games/pool/server.ts'
+import type { Party } from '../games/pool/shared.ts'
+import type { GameDefinition, Message, Snapshot } from '../src/protocol.ts'
 import { attachParty } from '../server/transport.ts'
+import starter from '../templates/starter/server.ts'
+import type { MeterState } from '../templates/starter/shared.ts'
 
-async function serve(t: TestContext) {
+async function serve(t: TestContext, registry?: ReadonlyMap<string, GameDefinition>) {
   const server = createServer()
-  attachParty(server)
+  attachParty(server, registry)
   server.listen(0, '127.0.0.1')
   await once(server, 'listening')
   t.after(() => server.close())
   const address = server.address()
   assert.ok(address && typeof address !== 'string')
   const host = `127.0.0.1:${address.port}`
-  return { url: `ws://${host}/party`, origin: `http://${host}` }
+  return { base: `ws://${host}`, url: `ws://${host}/party`, origin: `http://${host}` }
 }
 
-function connect(t: TestContext, url: string, origin: string) {
+function connect<S extends Snapshot = Party>(t: TestContext, url: string, origin: string) {
   const socket = new WebSocket(url, { origin })
   t.after(() => socket.terminate())
   const messages = on(socket, 'message')
-  async function read(): Promise<Message> {
+  async function read(): Promise<Message<S>> {
     const { value } = await messages.next()
     assert.ok(value)
     return JSON.parse(value[0].toString())
   }
-  async function state(): Promise<Party> {
+  async function state(): Promise<S> {
     const message = await read()
     assert.equal(message.type, 'state')
     return message
@@ -48,6 +52,42 @@ test('party requires a matching local origin and host', { timeout: 5_000 }, asyn
   const local = connect(t, url, origin)
   assert.equal((await local.state()).guests.length, 9)
 })
+
+test('local studio paths isolate seeds, captures, fills and resets; legacy alias shares first game',
+  { timeout: 5_000 }, async t => {
+    const registry = new Map<string, GameDefinition>([['pool', pool], ['starter', starter]])
+    const { base, url, origin } = await serve(t, registry)
+    for (const path of ['/unknown/party', '/starter/party?play', '/pool/party?capture&control']) {
+      const socket = new WebSocket(base + path, { origin })
+      t.after(() => socket.terminate())
+      await assert.rejects(once(socket, 'open'))
+    }
+    const alias = connect(t, url, origin)
+    const capture = connect(t, base + '/pool/party?capture', origin)
+    const poolStudio = connect(t, base + '/pool/party', origin)
+    const meter = connect<MeterState>(t, base + '/starter/party', origin)
+    const meterView = connect<MeterState>(t, base + '/starter/party?capture', origin)
+    const boot = await alias.state()
+    assert.equal(boot.count, 9)
+    assert.deepEqual((await capture.state()).feed, boot.feed)
+    assert.deepEqual((await poolStudio.state()).feed, boot.feed)
+    assert.equal((await meter.state()).count, 0)
+    assert.equal((await meterView.state()).total, 0)
+    meterView.send('{"type":"fill"}')
+    assert.equal((await meterView.read()).type, 'error')
+    meter.send('{"type":"fill"}')
+    const full = await meter.state()
+    assert.equal(full.count, 12)
+    assert.deepEqual(await meterView.state(), full)
+    alias.send('{"type":"reset"}')
+    assert.equal((await poolStudio.state()).count, 0)
+    assert.equal((await capture.state()).count, 0)
+    meter.send('{"type":"reset"}')
+    assert.equal((await meter.state()).count, 0)
+    assert.equal((await meterView.state()).total, 0)
+    poolStudio.send('{"type":"comment","name":"Mint","text":"hello"}')
+    assert.equal((await capture.state()).feed[0].text, 'hello')
+  })
 
 test('read-only capture gets full updates, never invalid writes or duplicate frames', { timeout: 5_000 }, async t => {
   const { url, origin } = await serve(t)

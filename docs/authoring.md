@@ -1,0 +1,158 @@
+# Add a game: Signal
+
+[Start here](../README.md) · [Architecture](architecture.md) · [Publishing](../HOSTING.md#publish-another-game)
+
+Signal is a worked example, **not a registered game**. It has a 12-player
+team meter instead of avatars or a leaderboard. It demonstrates a different
+join word, two gift presets, team progress, a timed glow and a renderer that
+needs neither Three.js nor sound.
+
+## Copy, register and play
+
+1. From the repository root, install dependencies with `npm ci` on Node 24+.
+   Stop the local server before changing the registry. Choose a new folder
+   name that does not already exist. Copy the entire [starter](../templates/starter):
+
+   ```powershell
+   Copy-Item -Recurse .\templates\starter .\games\signal
+   ```
+
+   Or, on Linux or macOS:
+
+   ```sh
+   cp -R templates/starter games/signal
+   ```
+
+2. Change the `slugs` declaration in [games/registry.ts](../games/registry.ts)
+   to the following, leaving the validation below it intact:
+
+   ```ts
+   export const slugs = ['pool', 'signal']
+   ```
+
+   A slug must match `^[a-z][a-z0-9-]*$`, be unique and not be `play`.
+   Keep Pool first to preserve the existing default links. The folder name,
+   not the display title, determines the route. No host, Docker, DNS or
+   router edit is needed for this example.
+
+3. Run `npm run dev`. Open `http://127.0.0.1:5173/signal/studio`. Use a
+   handle such as `Glow`, send a comment and choose **Open capture**. The
+   second window should be `/signal`, with no inputs. The local studio
+   accepts any valid comment; the hosted join word is `light`.
+4. Send **Bolt** (12 coins) and **Spark** (3). Expect a total of 6, not 15.
+   The number glows for one second after the latest pulse, then dims without
+   losing points. At 10 units a full charge is counted; the meter shows the
+   remainder. The studio also accepts custom totals: the example awards
+   five units for a streak of at least 12 and one otherwise.
+
+## Replace the example mechanics
+
+Keep the [shared TypeScript interfaces](../src/protocol.ts) as the contract.
+Use the same state subtype `S` for the server and client. The starter files
+below are working implementations, not names to add to the shared host.
+
+### Shared data
+
+[shared.ts](../templates/starter/shared.ts) exports `meta` and `MeterState`.
+`GameMeta` has `title`, `brand`, numeric `capacity`, `join` and `gifts`.
+`join` contains `word`, `title`, `button` and `chat`. Each gift has `label`,
+numeric `coins`, `hint` and CSS `tint`. Use distinct positive integer totals:
+the hosted command identifies a preset by **amount**, not label or array index.
+Keep the file safe for both Node and the browser.
+
+`S extends Snapshot` requires `{ type: 'state', now, count, feed }`. Each
+`Activity` is `{ id, at, name, action, text, coins }`. Use unique activity IDs,
+server timestamps in Unix milliseconds and a bounded newest-first feed. Both
+examples keep 15 entries. Signal adds `total`, `litUntil` and `scores`; compare
+[Pool's public data](../games/pool/shared.ts). Return JSON-safe values, not
+live maps or private keys. Reserve `self` for the host.
+
+### Authoritative rules
+
+[server.ts](../templates/starter/server.ts) default-exports a `GameDefinition<S>`
+with `meta` and `createRoom(mode: 'studio' | 'hosted'): GameRoom<S>`. Allocate
+mutable state inside each room, never in a module singleton.
+
+| `GameRoom<S>` member | Required behavior |
+| --- | --- |
+| `readonly size: number` | Return the current player count, consistent with `snapshot(now).count` and `meta.capacity`. |
+| `has(name): boolean` | Match aliases case-insensitively. The host checks this before assigning a handle. |
+| `join(name, now): void` | Admit a new player up to capacity; repeated names do not consume seats. Studio fill calls this directly with synthetic names until capacity is reached. |
+| `receive(entry, now): boolean` | Accept normalized comments and gifts. A successful first join comment must create the player and return `true`. Return `false` for ignored updates. Throw [`InputError`](../server/input.ts) on a rejected action before awarding points or consuming its ID. |
+| `nextDeadline(): number \| undefined` | Return the earliest absolute Unix millisecond deadline, or `undefined` when idle. Never return a relative duration. |
+| `expire(now): boolean` | Advance every due effect, even if called late. Clear or advance elapsed deadlines so the host does not schedule them repeatedly. Return whether public state changed. |
+| `snapshot(now): S` | Construct the full public state, including players' visible scores and any active time bounds needed for refresh. |
+
+`Entry` is a comment with `name` and `text`, or a gift with `name`, `streakId`,
+`coins` and `final`, discriminated by `type`. The game, not the browser, owns
+deduplication. Signal ignores nonfinal gifts and remembers the combination of
+lowercase handle and completed streak ID. A different player may use the same
+ID. Repeating an accepted ID must not add points or extend the glow.
+
+Optional [studio.ts](../games/pool/studio.ts) default-exports
+`(room: GameRoom, now: number) => void` for rehearsal seeds. The local wrapper
+expires old effects after seeding; reset creates a fresh room **without** rerunning
+the seed. Hosted mode does not load this file.
+
+### Browser
+
+[client.ts](../templates/starter/client.ts) default-exports a `GameClient<S>`:
+
+| Member | Purpose |
+| --- | --- |
+| `meta`, `icon`, `giftIcon(index): string` | Reuse shared metadata and supply the brand image URL and zero-based preset image URLs. |
+| `score(state, name): number` | Return the public score for the current tester. Signal reads `scores[name]`, not the total team charge. |
+| `mount(root: HTMLElement): (state: S, initial: boolean) => void` | Build the game's DOM or canvas in the supplied scene and return the update function. `initial` marks the first snapshot of **each connection**. |
+| `toggleSound?(): Promise<boolean>` | Optional user-activated sound toggle returning the new enabled state. Omit it for silent games. |
+
+Import [CSS](../templates/starter/style.css) and [art](../templates/starter/signal.svg)
+from the client. Scope styles to the game, leave room for the phone overlay
+and use text nodes for user input. The host owns chat, controls, connection
+status and the gift sheet. Do not start a second socket or drive scoring from
+animation frames. [Pool's client](../games/pool/client.ts) shows a larger
+renderer with separate HUD, animation and audio files.
+
+**Packaging constraint:** the [image build](../Dockerfile) copies only
+`server.ts` and `shared.ts` per registered game into the Node runtime. Keep
+server-side game logic there; an extra imported server helper will not ship
+automatically. Node runs TypeScript directly, so use erasable syntax and
+explicit `.ts` imports. Vite bundles browser imports separately. The hosted
+asset server supports the extensions in [server/hosted.ts](../server/hosted.ts);
+do not assume other media types or arbitrary asset subdirectories are served.
+
+## Verify two games
+
+Run focused checks from the root. These exercise the original template with
+an injected registry and do **not** enable it on the real service.
+
+```sh
+node --test tests/starter.test.ts tests/room.test.ts tests/play.test.ts
+node --test tests/transport.test.ts tests/hosted.test.ts
+```
+
+The [starter test](../tests/starter.test.ts) covers deduplication and renewed
+deadlines. [Transport tests](../tests/transport.test.ts) separate studio
+controls and captures. [Hosted tests](../tests/hosted.test.ts) check unknown
+games, access, expiry, independent aliases, limits, scores, streaks, viewers
+and timers. Add tests for your actual rules, especially timing boundaries.
+
+With the copied `signal` registered, check the actual browser wiring too:
+
+1. Open `/pool/studio`, `/pool`, `/signal/studio` and `/signal` on the local
+   origin. Use the same name in both studios. A Bolt must affect only Signal;
+   a Pool DJ turn must not appear in Signal.
+2. Fill Signal to 12, then reset it. Pool's count and DJ queue must not change.
+   Reload each capture; check that current state returns without replaying a
+   one-shot event. An unregistered `/<slug>/studio` should return 404.
+3. Run the [full checks](../README.md#checks). The browser scripts are Pool
+   scenarios, not automatic coverage of a new game. Verify your gift menu,
+   scores and join word separately. Check packaging before publishing a game
+   with new imports:
+
+   ```sh
+   docker build -t live-games-check .
+   ```
+
+To keep this a rehearsal, remove the temporary slug and example copy before
+publication. For a real game, publish its folder and registry entry together,
+then follow the [operator runbook](../HOSTING.md#publish-another-game).

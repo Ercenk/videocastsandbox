@@ -1,27 +1,26 @@
 import '@fontsource-variable/space-grotesk'
-import '@fontsource/barlow-condensed/latin-900-italic.css'
 import './style.css'
 import {
-  Activity, ArrowRight, ArrowUpRight, AtSign, Crown, Dices, Eye, Gift,
-  MessageCircle, RotateCcw, Send, X,
+  Activity, ArrowRight, ArrowUpRight, AtSign, Dices, Eye, Gift, RotateCcw, Send, X,
   Scan, SendHorizontal, SlidersHorizontal, UserRoundPlus, UsersRound, VolumeX,
   Volume2, createIcons, createElement,
 } from 'lucide'
-import { capacity, type Command, type Message, type Party, type PlayCommand } from './protocol.ts'
+import type { Command, GameClient, Message, Snapshot, PlayCommand } from './protocol.ts'
+import { slugs } from '../games/registry.ts'
 import playHTML from './play.html?raw'
-import { createStage } from './stage.ts'
-import { toggleSound, popSound } from './sound.ts'
 
 const $ = <T extends HTMLElement = HTMLElement>(selector: string) => document.querySelector<T>(selector)!
 const hosted = import.meta.env.MODE === 'hosted'
-const play = hosted && location.pathname === '/pool/play'
-const capture = hosted ? !play : new URLSearchParams(location.search).has('capture')
-const gifts = [
-  ['Splash', 3, '1–4 · Splash water'],
-  ['VIP float', 25, '5–29 · VIP float for 20 seconds'],
-  ['Champagne', 50, '30–99 · Champagne & confetti'],
-  ['DJ booth', 100, '100+ · Take the booth for 15 seconds'],
-] as const
+const slug = location.pathname === '/index.html' ? slugs[0] : location.pathname.split('/')[1] || slugs[0]
+const clients = import.meta.glob<GameClient>('../games/*/client.ts', { import: 'default' })
+if (!slugs.includes(slug)) throw new Error('Unknown game')
+const game = await clients[`../games/${slug}/client.ts`]()
+const { capacity, gifts, join } = game.meta
+const play = hosted && location.pathname === `/${slug}/play`
+const capture = hosted ? !play : location.pathname === `/${slug}` || new URLSearchParams(location.search).has('capture')
+document.title = `${game.meta.brand} · ${game.meta.title}`
+$<HTMLLinkElement>('link[rel=icon]').href = game.icon
+$('#scene').setAttribute('aria-label', game.meta.title)
 let socket: WebSocket
 
 function send(command: Command | PlayCommand) {
@@ -37,6 +36,7 @@ function studio() {
   const template = $<HTMLTemplateElement>('#studio').content
   document.body.prepend(template.querySelector('header')!)
   $('main').append(template)
+  $<HTMLAnchorElement>('#capture-link').href = `/${slug}`
   const username = $<HTMLInputElement>('#username')
   const comment = $<HTMLInputElement>('#chat input')
   const coins = $<HTMLInputElement>('#custom input')
@@ -62,7 +62,7 @@ function studio() {
   }
   $('#fill').onclick = () => send({ type: 'fill' })
   $('#reset').onclick = () => {
-    if (confirm('Clear all guests, gifts and rankings for this rehearsal?')) send({ type: 'reset' })
+    if (confirm('Clear all players and progress for this rehearsal?')) send({ type: 'reset' })
   }
 }
 
@@ -73,10 +73,15 @@ function playtest() {
   const handle = $<HTMLInputElement>('#handle')
   const phrase = $<HTMLInputElement>('#phrase')
   const comment = $<HTMLInputElement>('#chat input')
+  $('#join h1').textContent = join.title
+  $('#join button span').textContent = join.button
+  $('#join em').textContent = phrase.placeholder = join.word
+  phrase.maxLength = join.word.length
+  $('#feed').setAttribute('aria-label', join.chat)
   $('#join').onsubmit = e => {
     e.preventDefault()
-    if (phrase.value.trim().toLowerCase() !== 'join') {
-      $('#error').textContent = 'Type join to enter the party.'
+    if (phrase.value.trim().toLowerCase() !== join.word.toLowerCase()) {
+      $('#error').textContent = `Type ${join.word} to enter.`
       phrase.focus()
       return
     }
@@ -106,32 +111,40 @@ function playtest() {
   })
 }
 
-function showPlayer(party: Party, self?: string | null) {
-  const guest = party.guests.find(g => g.name === self)
-  if ($('#join').hidden !== !!guest) {
+function showPlayer(state: Snapshot, self?: string | null) {
+  if ($('#join').hidden !== !!self) {
     $('#error').textContent = ''
     $<HTMLFormElement>('#join').reset()
     $<HTMLFormElement>('#chat').reset()
   }
-  $('#join').hidden = $('#welcome').hidden = !!guest
-  $('#interact').hidden = $('#self').hidden = !guest
-  if (guest) {
-    $('#self strong').textContent = `@${guest.name}`
-    $('#score').textContent = guest.coins.toLocaleString('en-US')
+  $('#join').hidden = $('#welcome').hidden = !!self
+  $('#interact').hidden = $('#self').hidden = !self
+  if (self) {
+    $('#self strong').textContent = `@${self}`
+    $('#score').textContent = game.score(state, self).toLocaleString('en-US')
   }
 }
 
 function giftButtons(gift: (coins: number) => void) {
-  for (const [i, [label, value, title]] of gifts.entries()) {
+  for (const [i, { label, coins, hint, tint }] of gifts.entries()) {
     const button = document.createElement('button')
-    button.innerHTML = `<img src="/gifts.svg#gift${i}" alt="">${label}<b><span class="coin"></span>${value}</b>`
-    button.title = title
-    button.onclick = () => gift(value)
+    button.innerHTML = `<img alt=""><b><span class="coin"></span>${coins}</b>`
+    const icon = button.querySelector('img')!
+    icon.src = game.giftIcon(i)
+    icon.after(label)
+    button.style.setProperty('--tint', tint)
+    button.title = hint
+    button.onclick = () => gift(coins)
     $('#gifts').append(button)
   }
 }
 
 function bindSound() {
+  const { toggleSound } = game
+  if (!toggleSound) {
+    $('#audio').remove()
+    return
+  }
   $('#audio').onclick = async () => {
     const on = await toggleSound()
     $('#audio').setAttribute('aria-pressed', String(on))
@@ -140,12 +153,12 @@ function bindSound() {
   }
 }
 
-function updateFeed(party: Party) {
-  $('#count').textContent = play ? String(party.guests.length) : `${party.guests.length} / ${capacity}`
+function updateFeed(state: Snapshot) {
+  $('#count').textContent = play ? String(state.count) : `${state.count} / ${capacity}`
   const list = $('#feed')
   list.replaceChildren()
-  if (!party.feed.length && !play) list.textContent = 'Send a comment or gift to start the party.'
-  for (const item of party.feed) {
+  if (!state.feed.length && !play) list.textContent = 'Send a comment or gift to start.'
+  for (const item of state.feed) {
     const row = document.createElement('li')
     const avatar = document.createElement('b')
     avatar.textContent = item.name[0].toUpperCase()
@@ -153,7 +166,7 @@ function updateFeed(party: Party) {
     const name = document.createElement('strong')
     name.textContent = `@${item.name}`
     const text = document.createElement('span')
-    const joined = play && item.action === 'comment' && party.guests.some(g => g.name === item.name && g.joinedAt === item.at)
+    const joined = play && item.action === 'comment' && item.text.toLowerCase() === join.word.toLowerCase()
     text.textContent = joined ? 'joined' : item.text
     row.append(avatar, name, text)
     if (item.coins) {
@@ -167,20 +180,24 @@ function updateFeed(party: Party) {
 
 if (capture) {
   document.body.className = 'capture'
-  document.body.onclick = toggleSound
+  if (game.toggleSound) document.body.onclick = game.toggleSound
 } else if (hosted) {
   playtest()
 } else {
   studio()
 }
-if (!capture) bindSound()
-createIcons({ icons: { Activity, ArrowRight, ArrowUpRight, AtSign, Crown, Dices, Eye, Gift, MessageCircle, Send, X,
+if (!capture) {
+  $('[data-brand]').textContent = game.meta.brand
+  $<HTMLImageElement>('.brand img, .identity img').src = game.icon
+  bindSound()
+}
+createIcons({ icons: { Activity, ArrowRight, ArrowUpRight, AtSign, Dices, Eye, Gift, Send, X,
   RotateCcw, Scan, SendHorizontal, SlidersHorizontal, UserRoundPlus, UsersRound, VolumeX } })
 
-const stage = createStage()
+const stage = game.mount($('#scene'))
 let retry = 1000
 function connect() {
-  const path = hosted ? '/pool/party' : '/party'
+  const path = `/${slug}/party`
   socket = new WebSocket(new URL(path + (play ? '?play' : capture ? '?capture' : ''), location.href))
   let initial = true
   socket.onmessage = event => {
@@ -198,11 +215,11 @@ function connect() {
         showPlayer(message, message.self)
       } else {
         $<HTMLButtonElement>('#reset').disabled = false
-        $<HTMLButtonElement>('#fill').disabled = message.guests.length >= capacity
+        $<HTMLButtonElement>('#fill').disabled = message.count >= capacity
       }
       updateFeed(message)
     }
-    stage(message, initial, popSound)
+    stage(message, initial)
     retry = 1000
     initial = false
   }
