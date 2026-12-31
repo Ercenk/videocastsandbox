@@ -31,14 +31,22 @@ const local = `127.0.0.1:${server.address().port}`
 const errors = []
 const browser = await chromium.launch({ channel: process.env.BROWSER || 'msedge' })
 
-async function view(id, path = '/play') {
-  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 })
-  page.on('pageerror', e => errors.push(e.message))
-  page.setDefaultTimeout(8000)
+const phone = { width: 390, height: 844 }
+const desktop = { width: 1440, height: 960 }
+
+async function identity(id) {
   const token = await new SignJWT({ sub: `synthetic-${id}`, email: `tester${id}@example.test`, type: 'app' })
     .setIssuer(`https://${team}`).setAudience(audience).setExpirationTime('5m')
     .setProtectedHeader({ alg: 'RS256', kid: 'fixture' }).sign(keys.privateKey)
-  const headers = { host, 'Cf-Access-Jwt-Assertion': token }
+  return { host, 'Cf-Access-Jwt-Assertion': token }
+}
+
+async function view(id, path = '/pool/play', viewport = phone) {
+  const mobile = viewport === phone
+  const page = await browser.newPage({ viewport, isMobile: mobile, hasTouch: mobile, deviceScaleFactor: mobile ? 2 : 1 })
+  page.on('pageerror', e => errors.push(e.message))
+  page.setDefaultTimeout(8000)
+  const headers = await identity(id)
   await page.route('**/*', async route => {
     const url = new URL(route.request().url())
     assert.equal(url.origin, origin)
@@ -47,7 +55,7 @@ async function view(id, path = '/play') {
     await route.fulfill({ response })
   })
   await page.routeWebSocket('**/*', route => {
-    const target = path === '/play' ? '/party?play' : '/party?capture'
+    const target = path === '/pool/play' ? '/pool/party?play' : '/pool/party?capture'
     assert.equal(route.url(), `wss://${host}${target}`)
     const upstream = new WebSocket(`ws://${local}${target}`, { headers, origin })
     upstream.on('message', data => {
@@ -65,6 +73,34 @@ async function view(id, path = '/play') {
   return page
 }
 
+async function checkFrame(page, viewport) {
+  const { width, height } = viewport
+  const frameWidth = Math.min(width, height * 9 / 16)
+  const frame = await page.locator('main').boundingBox()
+  assert.deepEqual(frame, { x: (width - frameWidth) / 2, y: 0, width: frameWidth, height })
+  assert.equal(await page.locator('aside').count(), 0)
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth &&
+    document.documentElement.scrollHeight <= innerHeight))
+  for (const selector of ['#feed', '#chat']) {
+    const box = await page.locator(selector).boundingBox()
+    assert.ok(box.x >= frame.x && box.x + box.width <= frame.x + frame.width)
+    assert.ok(box.y > height * .6 && box.y + box.height <= height)
+  }
+}
+
+async function openGifts(page) {
+  await page.getByRole('button', { name: 'Open simulated gifts' }).click()
+  const sheet = page.getByRole('dialog', { name: 'Simulated gifts' })
+  await sheet.waitFor()
+  assert.equal(await sheet.locator('#gifts button').count(), 4)
+  const box = await sheet.boundingBox()
+  const frame = await page.locator('main').boundingBox()
+  assert.equal(box.x, frame.x)
+  assert.equal(box.width, frame.width)
+  assert.equal(box.y + box.height, frame.height)
+  return sheet
+}
+
 async function joinParty(page, name, preview = false) {
   await page.getByLabel('Fake handle').fill(name)
   await page.getByLabel('Join comment').fill('join')
@@ -77,9 +113,10 @@ async function joinParty(page, name, preview = false) {
 
 try {
   const one = await view(1)
-  const two = await view(2)
-  const capture = await view(3, '/')
-  assert.equal(await capture.locator('input, button').count(), 0)
+  const two = await view(2, '/pool/play', desktop)
+  const capture = await view(3, '/pool')
+  assert.equal(await capture.locator('input, button, dialog, #feed').count(), 0)
+  assert.ok(await capture.locator('#invitation').isVisible())
   assert.ok(await one.locator('#gifts').isHidden())
   assert.ok(await one.locator('#self').isHidden())
   await joinParty(one, 'Sky', true)
@@ -92,22 +129,51 @@ try {
   await one.getByText('Meet me by the pool!').waitFor()
   await one.reload()
   await one.locator('#self').getByText('@Sky', { exact: true }).waitFor()
-  assert.ok(await one.locator('#welcome').isHidden())
   assert.ok(await one.getByLabel('Fake handle').isHidden())
-  await one.getByRole('button', { name: /VIP float/ }).click()
+  await checkFrame(one, phone)
+  await checkFrame(two, desktop)
+  await one.getByRole('button', { name: 'Sound' }).click()
+  assert.equal(await one.locator('#audio').getAttribute('aria-pressed'), 'true')
+  const sheet = await openGifts(one)
+  await one.keyboard.press('Escape')
+  await sheet.waitFor({ state: 'hidden' })
+  await openGifts(one)
+  await sheet.getByRole('button', { name: /VIP float/ }).click()
+  await sheet.waitFor({ state: 'hidden' })
   await capture.locator('[data-guest="Sky"][data-effect="vip"]').waitFor()
+  await openGifts(two)
+  await two.mouse.click(10, desktop.height - 40)
+  await two.getByRole('dialog').waitFor({ state: 'hidden' })
+  await openGifts(two)
   await two.getByRole('button', { name: /DJ booth/ }).click()
   await capture.locator('#booth').getByText(/Dune/).waitFor()
   await one.locator('#wall li').first().getByText('@Dune').waitFor()
-  assert.ok(await one.evaluate(() => document.documentElement.scrollWidth <= innerWidth &&
-    document.querySelector('#gifts').getBoundingClientRect().bottom <= innerHeight))
-  assert.deepEqual(errors, [])
   if (process.env.PLAYTEST_SCREENSHOT) {
+    const dir = dirname(process.env.PLAYTEST_SCREENSHOT)
+    for (const [i, name] of ['Nova', 'Juno', 'Kai', 'Luna', 'Milo'].entries()) {
+      const guest = new WebSocket(`ws://${local}/pool/party?play`, { headers: await identity(i + 4), origin })
+      await once(guest, 'message')
+      guest.send(JSON.stringify({ type: 'join', name, text: 'join' }))
+      await once(guest, 'message')
+      guest.send(JSON.stringify({ type: 'gift', streakId: crypto.randomUUID(), coins: [50, 25, 3, 50, 3][i] }))
+      await once(guest, 'message')
+      guest.close()
+    }
+    await two.getByLabel('Comment', { exact: true }).fill('Next song?')
+    await two.getByRole('button', { name: 'Send comment' }).click()
+    await one.getByText('Next song?').waitFor()
+    await one.getByLabel('Comment', { exact: true }).fill('That sunset though!')
+    await one.getByRole('button', { name: 'Send comment' }).click()
+    await two.getByText('That sunset though!').waitFor()
     await one.evaluate(() => document.fonts.ready)
-    await one.waitForTimeout(1500)
-    await one.screenshot({ path: process.env.PLAYTEST_SCREENSHOT, fullPage: true })
+    await one.waitForTimeout(3300)
+    await one.screenshot({ path: process.env.PLAYTEST_SCREENSHOT })
+    await two.screenshot({ path: join(dir, 'pool-desktop.png') })
+    await openGifts(one)
+    await one.screenshot({ path: join(dir, 'pool-gifts.png') })
   }
-  console.log('Passed: private mobile join, duplicate alias, refresh, shared comment and gifts, clean capture, identity privacy')
+  assert.deepEqual(errors, [])
+  console.log('Passed: phone and desktop frame, chat, gift sheet, join, refresh, shared effects, capture, privacy')
 } finally {
   await browser.close()
   server.close()

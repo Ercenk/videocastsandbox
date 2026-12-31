@@ -10,8 +10,13 @@ money, or real gifting.
 
 | Audience | Browser URL | Same-origin socket |
 | --- | --- | --- |
-| Broadcast / observers | `https://umre.ercenk.com/` or `/?capture` | `wss://umre.ercenk.com/party?capture` (read-only) |
-| Approved testers | `https://umre.ercenk.com/play` | `wss://umre.ercenk.com/party?play` (opt-in only) |
+| Broadcast / observers | `https://umre.ercenk.com/pool` | `wss://umre.ercenk.com/pool/party?capture` (read-only) |
+| Approved testers | `https://umre.ercenk.com/pool/play` | `wss://umre.ercenk.com/pool/party?play` (opt-in only) |
+
+These paths use the configured origin. No new hostname is needed. After Access
+checks, `/` redirects to `/pool` and `/play` to `/pool/play` (HTTP 302, preserving
+the query string). The old hosted `/party` socket is not accepted; reload any
+already-open windows after deployment. Keep the local studio on loopback only.
 
 ## Operator setup
 
@@ -96,13 +101,15 @@ the build or health check fails. Resolve the cause and rerun `./deploy.sh`.
 
 ## Run a playtest
 
-1. Share **`https://umre.ercenk.com/play`** only with approved testers. After Access
+1. Share **`https://umre.ercenk.com/pool/play`** only with approved testers. After Access
    sign-in, choose a fake handle (1–18 ASCII letters, digits, dots or underscores)
    and send `join`. Handles are case-insensitively unique. The first valid join
    reserves one seat and one handle per Access subject, including across tabs, token
    renewal, and disconnects. **80 seats** maximum. Closing a tab does not free a seat.
-2. Send nonblank comments up to 100 characters or simulated gifts of **3** (splash),
-   **25** (VIP), **50** (confetti) or **100** (15-second DJ turn). Everyone shares
+2. The game fills a portrait phone or centers in a 9:16 frame on desktop. Use the
+   bottom composer to post comments up to 100 characters. Open the gift button
+   beside it and tap a simulated gift: **3** (splash), **25** (VIP), **50**
+   (confetti) or **100** (15-second DJ turn). Everyone shares
    the room, rankings and FIFO DJ queue. Handles and comments are visible to everyone
    in the room and may appear on air. Ask testers not to enter personal information.
    The app does not save or broadcast sign-in emails or subjects; it uses a temporary
@@ -124,15 +131,16 @@ the build or health check fails. Resolve the cause and rerun `./deploy.sh`.
   ```sh
   docker compose exec -T scene node -e "fetch('http://127.0.0.1:8081/healthz').then(r=>console.log(r.status))"
   ```
-- In a signed-out browser, `/`, `/play`, an asset and both socket paths must encounter Access, not
-  scene content. `curl -s -o /dev/null -w '%{http_code}\n' https://umre.ercenk.com/`
+- In a signed-out browser, `/pool`, `/pool/play`, both legacy links, an asset and both
+  socket paths must encounter Access, not scene content.
+  `curl -s -o /dev/null -w '%{http_code}\n' https://umre.ercenk.com/pool`
   should show an Access redirect or denial (typically `302` or `403`). `/healthz` is
   not public; even signed in it returns `404` on the scene listener.
 - Check an unapproved account is denied. When enabled, use two approved accounts in
   separate browser profiles. Join with different handles, confirm comments appear
   in both testers' Pool chat and gift effects appear on capture, then reload one
   tester to check the handle is restored.
-  When disabled, even approved testers get `404` on `/play` and `403` on `/party?play`.
+  When disabled, even approved testers get `404` on `/pool/play` and `403` on `/pool/party?play`.
 - On the broadcast PC, sign in as an approved operator in a dedicated WebGL-capable
   browser window. Check the scene loads, the same-origin WSS connection returns `101`
   and a state frame, and no simulator controls appear. Capture **only that window** in

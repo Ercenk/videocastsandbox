@@ -2,8 +2,8 @@ import '@fontsource-variable/space-grotesk'
 import '@fontsource/barlow-condensed/latin-900-italic.css'
 import './style.css'
 import {
-  Activity, ArrowRight, ArrowUpRight, AtSign, Crown, Dices, Gift, LockKeyhole,
-  MessageCircle, MessagesSquare, RotateCcw,
+  Activity, ArrowRight, ArrowUpRight, AtSign, Crown, Dices, Eye, Gift,
+  MessageCircle, RotateCcw, Send, X,
   Scan, SendHorizontal, SlidersHorizontal, UserRoundPlus, UsersRound, VolumeX,
   Volume2, createIcons, createElement,
 } from 'lucide'
@@ -14,7 +14,7 @@ import { toggleSound, popSound } from './sound.ts'
 
 const $ = <T extends HTMLElement = HTMLElement>(selector: string) => document.querySelector<T>(selector)!
 const hosted = import.meta.env.MODE === 'hosted'
-const play = hosted && location.pathname === '/play'
+const play = hosted && location.pathname === '/pool/play'
 const capture = hosted ? !play : new URLSearchParams(location.search).has('capture')
 const gifts = [
   ['Splash', 3, '1–4 · Splash water'],
@@ -34,7 +34,9 @@ function send(command: Command | PlayCommand) {
 }
 
 function studio() {
-  mount($<HTMLTemplateElement>('#studio').content)
+  const template = $<HTMLTemplateElement>('#studio').content
+  document.body.prepend(template.querySelector('header')!)
+  $('main').append(template)
   const username = $<HTMLInputElement>('#username')
   const comment = $<HTMLInputElement>('#chat input')
   const coins = $<HTMLInputElement>('#custom input')
@@ -65,10 +67,9 @@ function studio() {
 }
 
 function playtest() {
-  const template = document.createElement('template')
-  template.innerHTML = playHTML
-  mount(template.content)
   document.body.className = 'play'
+  $('main').insertAdjacentHTML('beforeend', playHTML)
+  $<HTMLMetaElement>('meta[name="viewport"]').content += ', viewport-fit=cover, interactive-widget=resizes-content'
   const handle = $<HTMLInputElement>('#handle')
   const phrase = $<HTMLInputElement>('#phrase')
   const comment = $<HTMLInputElement>('#chat input')
@@ -86,7 +87,23 @@ function playtest() {
     send({ type: 'comment', text: comment.value })
     comment.value = ''
   }
-  giftButtons(coins => send({ type: 'gift', streakId: crypto.randomUUID(), coins }))
+  const sheet = $<HTMLDialogElement>('#sheet')
+  const open = $('#open-gifts')
+  open.onclick = () => {
+    sheet.showModal()
+    open.setAttribute('aria-expanded', 'true')
+  }
+  sheet.onclose = () => open.setAttribute('aria-expanded', 'false')
+  $('#close-gifts').onclick = () => sheet.close()
+  sheet.onclick = event => {
+    if (event.target !== sheet) return
+    const { left, right, top } = sheet.getBoundingClientRect()
+    if (event.clientX < left || event.clientX > right || event.clientY < top) sheet.close()
+  }
+  giftButtons(coins => {
+    sheet.close()
+    send({ type: 'gift', streakId: crypto.randomUUID(), coins })
+  })
 }
 
 function showPlayer(party: Party, self?: string | null) {
@@ -114,21 +131,20 @@ function giftButtons(gift: (coins: number) => void) {
   }
 }
 
-function mount(template: DocumentFragment) {
-  document.body.prepend(template.querySelector('header')!)
-  $('main').append(template)
+function bindSound() {
   $('#audio').onclick = async () => {
     const on = await toggleSound()
     $('#audio').setAttribute('aria-pressed', String(on))
-    $('#audio').replaceChildren(createElement(on ? Volume2 : VolumeX), on ? 'Sound on' : 'Sound off')
+    $('#audio').replaceChildren(createElement(on ? Volume2 : VolumeX))
+    if (!play) $('#audio').append(on ? 'Sound on' : 'Sound off')
   }
 }
 
 function updateFeed(party: Party) {
-  $('#count').textContent = `${party.guests.length} / ${capacity}`
+  $('#count').textContent = play ? String(party.guests.length) : `${party.guests.length} / ${capacity}`
   const list = $('#feed')
   list.replaceChildren()
-  if (!party.feed.length) list.textContent = play ? 'Be the first to join.' : 'Send a comment or gift to start the party.'
+  if (!party.feed.length && !play) list.textContent = 'Send a comment or gift to start the party.'
   for (const item of party.feed) {
     const row = document.createElement('li')
     const avatar = document.createElement('b')
@@ -137,7 +153,8 @@ function updateFeed(party: Party) {
     const name = document.createElement('strong')
     name.textContent = `@${item.name}`
     const text = document.createElement('span')
-    text.textContent = item.text
+    const joined = play && item.action === 'comment' && party.guests.some(g => g.name === item.name && g.joinedAt === item.at)
+    text.textContent = joined ? 'joined' : item.text
     row.append(avatar, name, text)
     if (item.coins) {
       const amount = document.createElement('b')
@@ -156,13 +173,15 @@ if (capture) {
 } else {
   studio()
 }
-createIcons({ icons: { Activity, ArrowRight, ArrowUpRight, AtSign, Crown, Dices, Gift, LockKeyhole, MessageCircle, MessagesSquare,
+if (!capture) bindSound()
+createIcons({ icons: { Activity, ArrowRight, ArrowUpRight, AtSign, Crown, Dices, Eye, Gift, MessageCircle, Send, X,
   RotateCcw, Scan, SendHorizontal, SlidersHorizontal, UserRoundPlus, UsersRound, VolumeX } })
 
 const stage = createStage()
 let retry = 1000
 function connect() {
-  socket = new WebSocket(new URL(play ? '/party?play' : capture ? '/party?capture' : '/party', location.href))
+  const path = hosted ? '/pool/party' : '/party'
+  socket = new WebSocket(new URL(path + (play ? '?play' : capture ? '?capture' : ''), location.href))
   let initial = true
   socket.onmessage = event => {
     const message: Message = JSON.parse(event.data)
@@ -172,7 +191,7 @@ function connect() {
     }
     if (!capture) {
       if (play && initial) $('#error').textContent = ''
-      $('#status').textContent = 'Connected'
+      $('#status').textContent = play ? 'LIVE' : 'Connected'
       $('#status').className = 'online'
       $<HTMLFieldSetElement>('fieldset').disabled = false
       if (hosted) {
@@ -189,6 +208,7 @@ function connect() {
   }
   socket.onclose = () => {
     if (!capture) {
+      if (play) $<HTMLDialogElement>('#sheet').close()
       $('#status').textContent = 'Reconnecting'
       $('#status').className = ''
       if (play && initial) $('#error').textContent = 'Can’t reconnect. Reload to check your sign-in.'

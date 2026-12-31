@@ -69,11 +69,16 @@ export function createHostedServer(
   const server = createServer(async (req, res) => {
     res.setHeader('Cache-Control', 'private, no-store')
     res.setHeader('X-Content-Type-Options', 'nosniff')
-    const path = req.url?.split('?', 1)[0]
-    const play = enabled && path === '/play'
+    const url = req.url ?? ''
+    const path = url.split('?', 1)[0]
+    const play = enabled && (path === '/pool/play' || path === '/play')
     if (!await authorize(req, play)) return res.writeHead(403).end()
     if (req.method !== 'GET' && req.method !== 'HEAD') return res.writeHead(405, { Allow: 'GET, HEAD' }).end()
-    const name = path === '/' || play ? '/index.html' : path ?? ''
+    if (path === '/' || path === '/play') {
+      const target = path === '/' ? '/pool' : '/pool/play'
+      return res.writeHead(302, { Location: target + url.slice(path.length) }).end()
+    }
+    const name = path === '/pool' || play ? '/index.html' : path
     const data = assets.get(name)
     const type = mime.get(extname(name))
     if (!data || !type) return res.writeHead(404).end()
@@ -94,9 +99,9 @@ export function createHostedServer(
   })
   server.on('upgrade', async (req, socket, head) => {
     socket.on('error', () => socket.destroy())
-    const play = enabled && req.url === '/party?play'
+    const play = enabled && req.url === '/pool/party?play'
     const access = await authorize(req, play)
-    if (!access || (!play && req.url !== '/party?capture') || req.headers.origin !== `https://${host}`) {
+    if (!access || (!play && req.url !== '/pool/party?capture') || req.headers.origin !== `https://${host}`) {
       socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n')
       return
     }

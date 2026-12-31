@@ -65,13 +65,13 @@ try {
   hosted.on('pageerror', e => errors.push(e.message))
   await hosted.route('**/*', route => {
     const path = new URL(route.request().url()).pathname
-    return route.fulfill({ path: join('dist-hosted', path === '/' ? 'index.html' : path) })
+    return route.fulfill({ path: join('dist-hosted', path === '/pool' ? 'index.html' : path) })
   })
   await hosted.routeWebSocket('**/*', ws => {
-    assert.equal(ws.url(), 'wss://scene.example.test/party?capture')
+    assert.equal(ws.url(), 'wss://scene.example.test/pool/party?capture')
     ws.send(JSON.stringify({ type: 'state', now: Date.now(), guests: [], hosts: [], queue: [], dj: null, feed: [] }))
   })
-  await hosted.goto('https://scene.example.test/')
+  await hosted.goto('https://scene.example.test/pool')
   await hosted.locator('#wall li').first().waitFor()
   assert.equal(await hosted.locator('button, input, template').count(), 0)
   const entry = await hosted.locator('script[type=module]').getAttribute('src')

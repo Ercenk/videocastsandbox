@@ -46,8 +46,8 @@ trigger the DJ booth. One 100 gives exactly one turn.
 
 Hosting stays **read-only by default**. See the [alien runbook](HOSTING.md)
 to allow specific tester email addresses in Cloudflare Access and opt in with
-`SUNDOWN_PLAYTEST=true`. Only share the `/play` URL after Access is in place.
-Keep `/` open separately as the control-free capture of the shared room.
+`SUNDOWN_PLAYTEST=true`. Only share `/pool/play` after Access is in place.
+Keep `/pool` open separately as the control-free capture of the shared room.
 
 Each approved tester signs in, chooses a public fake handle, types `join` and
 selects **Join party**. They can then post comments and send any of four

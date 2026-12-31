@@ -23,7 +23,8 @@ const keys = await generateKeyPair('RS256')
 const publicKey = await exportJWK(keys.publicKey)
 const alice = { sub: 'alice-fixture-subject', email: 'alice@example.test' }
 const bob = { sub: 'bob-fixture-subject', email: 'bob@example.test' }
-const play = '/party?play'
+const play = '/pool/party?play'
+const capturePath = '/pool/party?capture'
 const join = (name: string) => ({ type: 'join', name, text: ' JOIN ' })
 const gift = (coins: number) => ({ type: 'gift', coins, streakId: randomUUID() })
 
@@ -48,17 +49,18 @@ async function serve(t: TestContext, playtest?: string, fetchKeys: FetchImplemen
     return token ? { Host: host, 'Cf-Access-Jwt-Assertion': token } : { Host: host }
   }
   function http(path: string, token?: string, method = 'GET', host = env.SUNDOWN_HOSTNAME) {
-    return new Promise<{ status?: number; body: string }>((resolve, reject) => {
+    return new Promise<{ status?: number; body: string; location?: string }>((resolve, reject) => {
       const req = request({ hostname: '127.0.0.1', port, path, method, headers: headers(token, host) }, res => {
         let body = ''
         res.on('data', chunk => { body += chunk })
-        res.on('end', () => resolve({ status: res.statusCode, body }))
+        res.on('end', () => resolve({ status: res.statusCode, body,
+          ...(res.headers.location && { location: res.headers.location }) }))
       })
       req.on('error', reject)
       req.end()
     })
   }
-  function ws(token?: string, path = '/party?capture', from = origin) {
+  function ws(token?: string, path = capturePath, from = origin) {
     const socket = new WebSocket(`ws://127.0.0.1:${port}${path}`, { headers: headers(token), origin: from })
     t.after(() => socket.terminate())
     return socket
@@ -106,7 +108,7 @@ test('Access signature, expiry, issuer and audience are mandatory on HTTP and WS
     await sign({ aud: 'other-app' }), await sign({ iss: 'https://other.cloudflareaccess.com' }),
     await sign({}, untrusted.privateKey),
   ]) {
-    assert.equal((await http('/', token)).status, 403)
+    assert.equal((await http('/pool', token)).status, 403)
     await assert.rejects(once(ws(token), 'open'), /403/)
   }
   for (const path of ['/assets/scene.js', '/healthz', '/party', '/missing']) {
@@ -117,30 +119,43 @@ test('Access signature, expiry, issuer and audience are mandatory on HTTP and WS
 test('unavailable verification keys fail closed on both protocols', async t => {
   const { http, ws } = await serve(t, undefined, async () => new Response(null, { status: 503 }))
   const token = await sign()
-  assert.equal((await http('/', token)).status, 403)
+  assert.equal((await http('/pool', token)).status, 403)
   await assert.rejects(once(ws(token), 'open'), /403/)
+})
+
+test('authenticated legacy links redirect with the entire query string', async t => {
+  const { http } = await serve(t, 'true')
+  const token = await sign(alice)
+  for (const [from, to] of [['/', '/pool'], ['/play', '/pool/play']]) {
+    for (const query of ['', '?capture&tag=sun%20set&tag=a?b']) {
+      assert.equal((await http(from + query)).status, 403)
+      assert.deepEqual(await http(from + query, token), { status: 302, location: to + query, body: '' })
+    }
+    assert.equal((await http(from, token, 'POST')).status, 405)
+  }
+  assert.equal((await http('/play', await sign())).status, 403)
 })
 
 test('hosted HTTP serves only capture assets; no health, Vite, simulator or write paths', async t => {
   const { http } = await serve(t)
   const token = await sign()
-  assert.deepEqual(await http('/', token), { status: 200, body: 'scene' })
+  assert.deepEqual(await http('/pool', token), { status: 200, body: 'scene' })
   assert.deepEqual(await http('/assets/scene.js', token), { status: 200, body: 'draw()' })
-  assert.deepEqual(await http('/', token, 'HEAD'), { status: 200, body: '' })
-  assert.equal((await http('/', token, 'GET', 'other.example.test')).status, 403)
-  for (const path of ['/healthz', '/party', '/simulator', '/@vite/client', '/server.ts', '/.env']) {
+  assert.deepEqual(await http('/pool', token, 'HEAD'), { status: 200, body: '' })
+  assert.equal((await http('/pool', token, 'GET', 'other.example.test')).status, 403)
+  for (const path of ['/healthz', '/pool/party', '/simulator', '/@vite/client', '/server.ts', '/.env']) {
     assert.equal((await http(path, token)).status, 404)
   }
-  assert.equal((await http('/party', token, 'POST')).status, 405)
+  assert.equal((await http('/pool/party', token, 'POST')).status, 405)
 })
 
 test('hosted socket is same-origin capture only and closes on simulator input', async t => {
   const { ws } = await serve(t)
   const token = await sign()
-  for (const path of ['/party', '/party?control', '/party?capture&control', '/']) {
+  for (const path of ['/party?capture', '/pool/party', '/pool/party?control', '/pool/party?capture&control', '/']) {
     await assert.rejects(once(ws(token, path), 'open'), /403/)
   }
-  await assert.rejects(once(ws(token, '/party?capture', 'https://other.example.test'), 'open'), /403/)
+  await assert.rejects(once(ws(token, capturePath, 'https://other.example.test'), 'open'), /403/)
   const client = ws(token)
   const [data] = await once(client, 'message')
   const state = JSON.parse(data.toString())
@@ -165,7 +180,8 @@ test('only an exact opt-in enables the playtest', async t => {
   const token = await sign(alice)
   for (const flag of [undefined, 'false', '1', 'TRUE']) {
     const { http, ws } = await serve(t, flag)
-    assert.equal((await http('/play', token)).status, 404)
+    assert.equal((await http('/play', token)).location, '/pool/play')
+    assert.equal((await http('/pool/play', token)).status, 404)
     await assert.rejects(once(ws(token, play), 'open'), /403/)
   }
 })
@@ -175,16 +191,16 @@ test('play requires a signed individual on both protocols and an exact same-orig
   for (const claims of [{}, { sub: alice.sub }, { email: alice.email }, { ...alice, sub: ' ' },
     { ...alice, email: [] }, { ...alice, aud: 'other' }, { ...alice, exp: 1 }]) {
     const token = await sign(claims)
-    assert.equal((await http('/play', token)).status, 403)
+    assert.equal((await http('/pool/play', token)).status, 403)
     await assert.rejects(once(ws(token, play), 'open'), /403/)
   }
   const token = await sign(alice)
-  assert.deepEqual(await http('/play', token), { status: 200, body: 'scene' })
-  assert.equal((await http('/play', token, 'GET', 'other.example.test')).status, 403)
-  assert.equal((await http('/play', token, 'POST')).status, 405)
-  assert.equal((await http('/?capture', await sign())).status, 200)
+  assert.deepEqual(await http('/pool/play', token), { status: 200, body: 'scene' })
+  assert.equal((await http('/pool/play', token, 'GET', 'other.example.test')).status, 403)
+  assert.equal((await http('/pool/play', token, 'POST')).status, 405)
+  assert.equal((await http('/pool?capture', await sign())).status, 200)
   await assert.rejects(once(ws(token, play, 'https://other.example.test'), 'open'), /403/)
-  for (const path of ['/party', '/party?play&capture', '/party?play&control']) {
+  for (const path of ['/party?play', '/party?capture', '/pool/party', '/pool/party?play&capture', '/pool/party?play&control']) {
     await assert.rejects(once(ws(token, path), 'open'), /403/)
   }
 })

@@ -1,50 +1,50 @@
-<header>
-  <div class="brand"><img src="/sun.svg" alt="">Sundown</div>
-  <span class="private"><i data-lucide="lock-keyhole"></i>Private test</span>
-  <button id="audio" aria-pressed="false"><i data-lucide="volume-x"></i>Sound off</button>
-</header>
-<aside>
-  <section class="card">
-    <div class="row">
-      <h1 id="welcome">Join the party</h1>
-      <div id="self" hidden>
-        <strong></strong>
-        <b><span class="coin"></span><span id="score"></span></b>
-      </div>
-      <span id="status" role="status">Connecting</span>
+<div class="veil"></div>
+<div class="live-bar">
+  <div class="identity">
+    <img src="/sun.svg" alt="">
+    <div>
+      <strong>Sundown</strong>
+      <small id="welcome">Private playtest</small>
+      <div id="self" hidden><strong></strong><b><span class="coin"></span><span id="score"></span></b></div>
     </div>
-    <fieldset disabled>
-      <form id="join">
-        <p>Pick a public fake handle. It’s yours until this playtest ends. Don’t use your real name.</p>
-        <div class="field">
-          <i data-lucide="at-sign"></i>
-          <input id="handle" aria-label="Fake handle" placeholder="Fake handle" maxlength="18" required
-                 pattern="[A-Za-z0-9_.]+" title="1–18 letters, numbers, dots or underscores"
-                 autocapitalize="none" spellcheck="false" autocomplete="off">
-        </div>
-        <label for="phrase">Type <em>join</em> as your first comment</label>
-        <div class="row">
-          <input id="phrase" class="field" aria-label="Join comment" placeholder="join" maxlength="4"
-                 required autocomplete="off" autocapitalize="none" spellcheck="false">
-          <button class="primary">Join party<i data-lucide="arrow-right"></i></button>
-        </div>
-      </form>
-      <div id="interact" hidden>
-        <form id="chat" class="row">
-          <input aria-label="Comment" placeholder="Say something to the party…" maxlength="100" required autocomplete="off">
-          <button aria-label="Send comment" class="primary"><i data-lucide="send-horizontal"></i></button>
-        </form>
-        <div class="row gift-heading"><h3>Send a gift</h3><small>Simulated · No cost</small></div>
-        <div id="gifts"></div>
-      </div>
-      <div id="error" role="alert"></div>
-    </fieldset>
-  </section>
-  <section class="card activity">
-    <div class="row">
-      <h2><i data-lucide="messages-square"></i>Pool chat</h2>
-      <div class="count"><i data-lucide="users-round"></i><span id="count"></span></div>
+  </div>
+  <span id="status" role="status">Connecting</span>
+  <span class="count" title="Players in this party"><i data-lucide="eye"></i><span id="count"></span></span>
+  <button id="audio" aria-label="Sound" aria-pressed="false"><i data-lucide="volume-x"></i></button>
+</div>
+<fieldset class="chat-area" disabled>
+  <div id="error" role="alert"></div>
+  <form id="join">
+    <h1>Join the party</h1>
+    <p>Choose a public fake handle for this playtest. Don’t use your real name.</p>
+    <div class="field">
+      <i data-lucide="at-sign"></i>
+      <input id="handle" aria-label="Fake handle" placeholder="Fake handle" maxlength="18" required
+             pattern="[A-Za-z0-9_.]+" title="1–18 letters, numbers, dots or underscores"
+             autocapitalize="none" spellcheck="false" autocomplete="off">
     </div>
-    <ol id="feed" aria-live="polite"></ol>
-  </section>
-</aside>
+    <label for="phrase">Type <em>join</em> as your first comment</label>
+    <div class="row">
+      <input id="phrase" class="field" aria-label="Join comment" placeholder="join" maxlength="4"
+             required autocomplete="off" autocapitalize="none" spellcheck="false">
+      <button class="primary">Join party<i data-lucide="arrow-right"></i></button>
+    </div>
+  </form>
+  <div id="interact" hidden>
+    <ol id="feed" aria-label="Pool chat" aria-live="polite"></ol>
+    <form id="chat" class="row">
+      <input aria-label="Comment" placeholder="Add a comment…" maxlength="100" required autocomplete="off">
+      <button aria-label="Send comment"><i data-lucide="send"></i></button>
+      <button type="button" id="open-gifts" aria-label="Open simulated gifts" aria-expanded="false"
+              aria-haspopup="dialog" aria-controls="sheet"><i data-lucide="gift"></i></button>
+    </form>
+    <dialog id="sheet" aria-labelledby="gift-title">
+      <div class="row">
+        <h2 id="gift-title">Simulated gifts</h2>
+        <button id="close-gifts" aria-label="Close simulated gifts"><i data-lucide="x"></i></button>
+      </div>
+      <p>Tap a gift to send it. No purchases or real coins.</p>
+      <div id="gifts"></div>
+    </dialog>
+  </div>
+</fieldset>

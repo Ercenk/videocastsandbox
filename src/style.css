@@ -156,37 +156,108 @@ b { gap: 5px; font-size: 13px; color: #ffcf6c; font-weight: 600 }
 }
 .capture main { display: grid; place-items: center; background: black; padding: 0; min-height: 100dvh }
 .capture #scene { height: min(100dvh, 177.777778vw); width: auto; border-radius: 0; box-shadow: none }
-.play [hidden] { display: none }
-.play .private, #self:not([hidden]) {
-  display: flex; align-items: center; gap: 9px; min-width: 0;
+.play {
+  --frame: min(100vw, 56.25dvh);
+  --top: max(9px, env(safe-area-inset-top));
+  --bottom: max(14px, env(safe-area-inset-bottom));
+  background: #0c0912; color: white; overflow: hidden;
 }
-.private {
-  font-size: 12px; font-weight: 650; color: #c6adff; border: 1px solid #473263;
-  padding: 5px 10px; border-radius: 20px; background: #251c38;
+.play main {
+  width: var(--frame); height: 100dvh; margin: auto; padding: 0; position: relative;
+  isolation: isolate; overflow: hidden; background: linear-gradient(#311856, #100a19 90%);
+  container-type: inline-size;
 }
-.private svg { width: 13px; height: 13px }
-#self strong { overflow: hidden; text-overflow: ellipsis; font-size: 19px }
-#self b { font-size: 14px; border-radius: 15px; padding: 4px 8px; background: #392e23 }
+.play #scene {
+  --headroom: calc(var(--top) + 5cqw);
+  position: absolute; top: var(--headroom); width: 100%;
+  height: min(calc(100% - var(--headroom)), 190cqw);
+  border-radius: 0; box-shadow: none;
+  mask-image: linear-gradient(transparent, black 4%, black 83%, transparent 100%);
+}
+.play #invitation, .play [hidden], .play #error:empty, .play #status::before { display: none }
+.play #booth[data-effect] { width: 38%; left: 31%; overflow-wrap: anywhere }
+.veil {
+  position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(#140b22b3, transparent 12%, transparent 65%, #10071a38 77%, #100918ed),
+    radial-gradient(ellipse 87% 24% at 0 94%, #150827e6, transparent);
+}
+.live-bar, .identity, #self:not([hidden]) { display: flex; align-items: center; gap: 7px; min-width: 0 }
+.live-bar {
+  position: absolute; top: var(--top); left: 3.4%; right: 3.4%; font-weight: 700;
+}
+.identity { border-radius: 32px; background: #1d102adb; padding: 5px 13px 5px 5px; line-height: 1.1 }
+.identity img { width: 32px; height: 32px }
+.identity > div { min-width: 0; font-size: 14px }
+.identity small, #self { margin-top: 2px; font-size: 11px; color: #ffdae9 }
+.identity small { display: block }
+#self strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+#self b { font-size: 11px; gap: 3px }
+.play #status, .play .count {
+  background: #1d102ae6; border-radius: 7px; padding: 7px 9px;
+  font-size: 12px; line-height: 1; font-weight: 700; gap: 5px;
+}
+.play #status.online { color: white; background: #e51b57; letter-spacing: .08em }
+.play .count { margin: 0; color: white }
+.play .count svg { width: 15px; height: 13px }
+.play #audio, .play #chat button, #close-gifts {
+  flex: none; width: 44px; height: 44px; margin: 0; border-radius: 50%; padding: 0;
+  color: white; background: #23182ee6; border: 1px solid #ffffff40;
+}
+.play #audio[aria-pressed=true] { color: #ffc573 }
+.chat-area {
+  position: absolute; bottom: 0; left: 0; width: 100%; margin: 0;
+  padding: 0 3.4% var(--bottom); max-height: 100%; overflow-y: auto;
+}
+.play input { font-size: 16px }
+.play #error:not(:empty) {
+  background: #43132bec; border-radius: 12px; padding: 9px 12px;
+  font-weight: 600; font-size: 14px; color: #ffe1e9; margin: 0 0 8px;
+}
 #join, .play #chat { margin-top: 0 }
-#join p { color: #c0bed0; line-height: 1.45; margin: 0 0 14px }
-#join label { margin-top: 16px }
-#join em { font-style: normal; color: #c6adff }
-.play #feed li > span { white-space: normal; overflow-wrap: anywhere; padding: 6px 0 }
-.play #feed { scrollbar-gutter: stable }
-.play #status { flex: none }
-.play #error:empty { display: none }
-@media(max-width: 700px) {
-  .play { --space: 12px }
-  .play header { height: 48px; gap: 9px }
-  .play .private { padding: 4px 7px; font-size: 11px; gap: 5px }
-  .play main { padding: 10px; gap: 12px; min-height: 0 }
-  .play #scene { width: min(100%, clamp(166px, calc(56.25svh - 222px), 360px)); border-radius: 14px }
-  .play .card { padding: 12px; border-radius: 15px }
-  .play h1, #self strong { font-size: 17px }
-  .play input { font-size: 16px }
-  .play #gifts button { height: 87px; gap: 3px }
-  .play #gifts img { width: 34px }
-  .play .gift-heading { margin-bottom: 8px }
-  .play .activity { height: 205px }
-  .play #feed { margin-top: 6px }
+#join, #sheet {
+  color: white; background: linear-gradient(145deg, #372039f5, #20152bf7);
+  padding: 16px; border: 1px solid #ffb6d357; border-radius: 22px;
+  box-shadow: 0 -5px 32px #14092066;
+}
+#join p, #sheet p { font-size: 13px; color: #e2cddd; line-height: 1.4; margin: 5px 0 12px }
+#join label { margin-top: 12px; font-size: 14px }
+#join em { font-style: normal; color: #ffbf86 }
+#join .field { background: #140f1eaf; border-color: #ffffff30; height: 44px }
+#join button { height: 44px; border-radius: 24px; background: #db2056 }
+.play #feed {
+  display: flex; flex-direction: column-reverse; gap: 6px; max-height: calc(4.56em + 12px);
+  margin: 0 0 12px; color: white; font-size: clamp(13px, 3.45cqw, 17px);
+  scrollbar-width: none; text-shadow: 0 1px 3px #080318, 0 0 5px #14071f;
+}
+.play #feed li {
+  gap: 6px; flex: none; min-height: 0; line-height: 1.25; padding: 0;
+  font-weight: 600; width: fit-content; max-width: 96%;
+}
+.play #feed li > b:first-child {
+  width: 1.65em; height: 1.65em; color: #201127; text-shadow: none;
+  font-weight: 700; background: hsl(var(--hue) 86% 82%); font-size: .92em;
+}
+.play #feed strong { flex: none; color: #ffd3ef; font-weight: 700 }
+.play #feed li > span { white-space: normal; overflow-wrap: anywhere }
+.play #feed li:has(.coin) > span, .play #feed li > b:last-child { color: #ffe197 }
+.play #feed li > b:last-child { font-size: .95em; gap: 4px }
+.play #chat { gap: 8px }
+.play #chat input { height: 45px; border-radius: 24px; background: #22182fe3; border-color: #ffffff52; padding: 0 16px }
+.play #chat input::placeholder { color: #fff0f3 }
+.play #chat #open-gifts { color: #ffddab; background: #632b4c; border-color: #fea79699 }
+.play #chat button:hover, .play #audio:hover { border-color: #fff }
+#sheet {
+  position: fixed; inset: auto 0 0; margin: 0 auto; width: var(--frame); max-width: 100%;
+  border-radius: 22px 22px 0 0; padding: 10px 3.5cqw calc(var(--bottom) + 5px);
+}
+#sheet::backdrop { background: #0e04196e }
+#sheet::before { content: ''; display: block; background: #e5bed9aa; width: 36px; height: 4px; border-radius: 8px; margin: auto }
+#sheet h2 { font-size: 20px }
+#sheet p { margin-top: 0 }
+#sheet #close-gifts { margin-left: auto; background: none; border: 0 }
+#sheet #gifts { gap: 6px }
+#sheet #gifts button { font-size: clamp(10px, 3cqw, 14px); height: clamp(94px, 25cqw, 128px) }
+#sheet #gifts img { width: clamp(38px, 11cqw, 56px) }
+@media(max-width: 600px) and (orientation: portrait) {
+  .play { --frame: 100vw }
 }
