@@ -7,6 +7,7 @@ to TikTok, processes purchases, records or broadcasts anything.
 
 | I want to… | Start here |
 | --- | --- |
+| See requirements, delivery history and next work | [Living PRD](docs/PRD.md) · [Issue workflow](AGENTS.md) · [GitHub Issues](https://github.com/Ercenk/videocastsandbox/issues) |
 | Run Pool or check a change | [Local rehearsal](#rehearse-locally) · [Checks](#checks) |
 | Build another game | [Copy the starter and register one slug](docs/authoring.md) |
 | Understand the host | [Architecture, source map and event flow](docs/architecture.md) |
