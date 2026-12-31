@@ -1,0 +1,44 @@
+name: sundown-rooftop
+services:
+  scene:
+    build:
+      context: .
+    image: sundown-rooftop:local
+    restart: unless-stopped
+    environment:
+      SUNDOWN_HOSTNAME: ${SUNDOWN_HOSTNAME:?Set SUNDOWN_HOSTNAME}
+      SUNDOWN_ACCESS_TEAM_DOMAIN: ${SUNDOWN_ACCESS_TEAM_DOMAIN:?Set SUNDOWN_ACCESS_TEAM_DOMAIN}
+      SUNDOWN_ACCESS_AUD: ${SUNDOWN_ACCESS_AUD:?Set SUNDOWN_ACCESS_AUD}
+      SUNDOWN_PLAYTEST: "${SUNDOWN_PLAYTEST:-false}"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    pids_limit: 128
+    mem_limit: 256m
+    cpus: 1
+    logging:
+      driver: json-file
+      options:
+        max-size: "2m"
+        max-file: "3"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8081/healthz').then(r=>process.exit(r.status===204?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    networks: [frontend]
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: frontend
+      traefik.http.routers.sundown-rooftop.rule: "Host(`${SUNDOWN_HOSTNAME:?Set SUNDOWN_HOSTNAME}`)"
+      traefik.http.routers.sundown-rooftop.entrypoints: websecure
+      traefik.http.routers.sundown-rooftop.tls: "true"
+      traefik.http.routers.sundown-rooftop.tls.certresolver: cf
+      traefik.http.routers.sundown-rooftop.service: sundown-rooftop
+      traefik.http.routers.sundown-rooftop.observability.accesslogs: "false"
+      traefik.http.services.sundown-rooftop.loadbalancer.server.port: "8080"
+networks:
+  frontend:
+    external: true
+    name: frontend

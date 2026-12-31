@@ -1,0 +1,192 @@
+:root {
+  font: 15px 'Space Grotesk Variable', sans-serif;
+  color: #f8f7ff;
+  background: #0b0b11;
+  --muted: #a09eaf;
+  --stroke: #32313e;
+  --purple: #b198ff;
+  --space: clamp(14px, 2.5vh, 26px);
+}
+* { box-sizing: border-box }
+body, h1, h2, h3, ol { margin: 0; padding: 0 }
+body { min-height: 100dvh; background: radial-gradient(ellipse at 34% 40%, #271a3e88, transparent 58%) }
+header, .row, .brand, button, a, .field, h1, h2, #status, .count, li, b, #invitation, #booth {
+  display: flex; align-items: center; gap: 10px;
+}
+header {
+  height: 70px; padding: 0 clamp(20px, 4vw, 70px);
+  border-bottom: 1px solid #ffffff12; background: #101017;
+}
+.brand { font-size: 24px; font-weight: 700; letter-spacing: -1.2px }
+.brand img { width: 34px }
+.subtitle { color: #b0adbf; margin-left: 10px; padding-left: 20px; border-left: 1px solid var(--stroke) }
+svg { width: 18px; height: 18px; flex: none; stroke-width: 1.9 }
+button, a, input { font: inherit; color: inherit; border: 0; background: none }
+button, a {
+  cursor: pointer; justify-content: center; text-decoration: none; white-space: nowrap;
+  font-size: 14px; font-weight: 600; border-radius: 10px; padding: 0 15px;
+  height: 40px; transition: background .15s, border-color .15s, transform .15s;
+}
+button:disabled { cursor: default; opacity: .45 }
+button:hover:enabled, a:hover { background: #302b40 }
+button:active:enabled { transform: scale(.96) }
+button:focus-visible, a:focus-visible { outline: 2px solid var(--purple) }
+#audio { margin-left: auto; color: #ccc9d8 }
+#audio[aria-pressed=true] { color: var(--purple) }
+a, #fill, #reset { border: 1px solid #3a3948; background: #201f2b }
+a svg:last-child { width: 15px; color: #aaa7bc }
+main {
+  display: flex; align-items: stretch; justify-content: center; gap: clamp(20px, 2.6vw, 42px);
+  padding: var(--space); min-height: calc(100dvh - 70px); align-content: center;
+}
+#scene {
+  position: relative; isolation: isolate; overflow: hidden; flex: none; container-type: inline-size;
+  height: clamp(650px, calc(100dvh - 70px - 2 * var(--space)), 1080px); aspect-ratio: 9/16;
+  border-radius: 22px; box-shadow: 0 0 0 1px #ffffff2b, 0 16px 60px #0006;
+  background: #24124b; align-self: center;
+}
+aside {
+  display: flex; flex-direction: column; gap: clamp(12px, 2vh, 20px); width: min(440px, 47vw);
+  height: clamp(650px, calc(100dvh - 70px - 2 * var(--space)), 1080px); align-self: center;
+}
+.card {
+  border-radius: 20px; border: 1px solid #2e2d3b; background: #171720;
+  padding: clamp(16px, 2.6vh, 26px) 24px; box-shadow: 0 8px 32px #0002;
+}
+h1, .activity h2 { font-size: 21px; letter-spacing: -.6px; line-height: 1.3 }
+h1 svg, .activity h2 svg { color: var(--purple); width: 21px; height: 21px }
+#status { margin-left: auto; font-weight: 500; font-size: 13px; gap: 7px; color: #ffc078 }
+#status::before { content: ''; background: currentColor; width: 7px; height: 7px; border-radius: 50%; box-shadow: 0 0 10px currentColor }
+#status.online { color: #62e6b3 }
+fieldset { border: 0; padding: 0; margin: var(--space) 0 0; min-width: 0 }
+label, h3 { display: block; font-weight: 600; font-size: 15px }
+label { margin-bottom: 8px }
+.field, #chat input {
+  border: 1px solid var(--stroke); border-radius: 10px; height: 44px;
+  background: #0f0f17; padding: 0 13px; min-width: 0; flex: 1;
+}
+.field:focus-within, #chat input:focus { border-color: #a280ff; box-shadow: 0 0 0 3px #9663ff20 }
+.field svg { color: var(--muted); width: 16px }
+.field button { padding: 0 10px; height: 33px; margin-right: -8px }
+.field button svg { width: 19px; height: 19px; color: #bcb6d2 }
+input { min-width: 0; width: 100%; padding: 0; outline: none }
+input::placeholder { color: #8c899d }
+form { margin-top: 10px }
+.primary { background: #8253ed; height: 44px; color: white }
+.primary:enabled:hover { background: #9469fa }
+#chat button { width: 48px }
+#chat svg { width: 20px; height: 20px }
+.gift-heading { border-top: 1px solid #ffffff14; padding-top: var(--space); margin: var(--space) 0 12px }
+small { color: var(--muted); margin-left: auto; font-size: 13px }
+#gifts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 9px }
+#gifts button {
+  flex-direction: column; gap: 4px; height: clamp(96px, 12.5vh, 118px); border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--tint) 27%, #1b1a25);
+  background: linear-gradient(155deg, color-mix(in srgb, var(--tint) 13%, #191822), #1b1a25);
+  padding: 0; font-size: 13px; font-weight: 600; letter-spacing: -.2px;
+}
+#gifts button:nth-child(1) { --tint: #39cfff }
+#gifts button:nth-child(2) { --tint: #ff628c }
+#gifts button:nth-child(3) { --tint: #ffbd52 }
+#gifts button:nth-child(4) { --tint: #a17bff }
+#gifts button:enabled:hover { transform: translateY(-2px); border-color: var(--tint) }
+#gifts img { width: clamp(38px, 5.2vh, 50px); filter: drop-shadow(0 3px 5px #0005) }
+b { gap: 5px; font-size: 13px; color: #ffcf6c; font-weight: 600 }
+.coin { flex: none; display: inline-block; border-radius: 50%; width: 1em; height: 1em; border: .13em solid #ffdb77; background: linear-gradient(120deg,#ffae34 45%,#ffe681 46% 60%,#ffbc38 61%); box-shadow: inset 0 0 0 1px #dc871e }
+#custom { margin-top: 14px }
+#custom button { padding: 0 20px }
+#error:not(:empty) { color: #ff8fa7; margin-top: 10px }
+.activity { min-height: 0; display: flex; flex-direction: column; flex: 1; padding-bottom: 10px }
+.count { color: #bbb6cf; gap: 6px; margin-left: auto; font-size: 13px; white-space: nowrap }
+#fill, #reset { font-size: 13px; padding: 0 10px; height: 34px; border-radius: 8px; gap: 7px }
+#reset { width: 34px; color: #c2bed1 }
+.activity .row :not(h2) svg { width: 16px }
+#feed { overflow: auto; scrollbar-width: thin; scrollbar-color: #3d394f transparent; color: var(--muted); margin-top: 12px; font-size: 14px }
+#feed li { min-height: 42px; gap: 9px; padding-right: 8px }
+#feed li > b:first-child {
+  width: 29px; height: 29px; flex: none; justify-content: center; border-radius: 50%;
+  color: hsl(var(--hue) 90% 80%); background: hsl(var(--hue) 45% 25%);
+}
+#feed strong { color: #f6f4ff; font-weight: 600; max-width: 40% }
+#feed strong, #feed li > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+#feed li > b:last-child { margin-left: auto }
+@media(min-width: 701px) and (max-height: 749px), (min-width: 701px) and (max-width: 960px) {
+  :root { --space: 11px; font-size: 14px }
+  header { height: 54px; padding: 0 18px }
+  .brand { font-size: 20px }
+  .brand img { width: 28px }
+  main { min-height: calc(100dvh - 54px); gap: 18px }
+  #scene, aside { height: clamp(500px, calc(100dvh - 76px), min(85vw, 855px)) }
+  aside { width: min(440px, 48vw); gap: 10px }
+  .card { padding: 13px 16px; border-radius: 15px }
+  h1, .activity h2 { font-size: 17px }
+  label, h3 { font-size: 14px }
+  label { margin-bottom: 5px }
+  form, #custom { margin-top: 8px }
+  .gift-heading { margin-bottom: 8px }
+  .field, #chat input, .primary, header button, a { height: 36px }
+  #gifts { gap: 6px }
+  #gifts button { height: 82px; gap: 2px; font-size: 12px }
+  #gifts img { width: 34px }
+  #fill, #reset { height: 29px; padding: 0 8px; gap: 4px }
+  #feed { margin-top: 6px; font-size: 13px }
+  #feed li { min-height: 33px }
+  #feed li > b:first-child { width: 25px; height: 25px }
+}
+@media(max-width: 700px) {
+  .subtitle { display: none }
+  header { padding: 0 12px; gap: 5px; height: 60px }
+  .brand { font-size: 19px; gap: 6px }
+  .brand img { width: 27px }
+  a, #audio { padding: 0 8px; font-size: 12px; gap: 5px }
+  a svg:last-child { display: none }
+  main { flex-direction: column; justify-content: start; padding: 14px; gap: 16px }
+  #scene { width: min(100%, 42dvh); height: auto }
+  aside { width: min(100%, 440px); height: auto }
+  .card { padding: 16px 12px }
+  .activity { flex: none; height: 240px }
+  #gifts { gap: 5px }
+  #gifts button { font-size: 11px }
+  .activity .row { gap: 6px }
+  .activity h2 { font-size: 17px }
+}
+@media(max-width: 375px) {
+  .brand { font-size: 0; gap: 0 }
+  .activity h2 svg, #fill svg { display: none }
+}
+.capture main { display: grid; place-items: center; background: black; padding: 0; min-height: 100dvh }
+.capture #scene { height: min(100dvh, 177.777778vw); width: auto; border-radius: 0; box-shadow: none }
+.play [hidden] { display: none }
+.play .private, #self:not([hidden]) {
+  display: flex; align-items: center; gap: 9px; min-width: 0;
+}
+.private {
+  font-size: 12px; font-weight: 650; color: #c6adff; border: 1px solid #473263;
+  padding: 5px 10px; border-radius: 20px; background: #251c38;
+}
+.private svg { width: 13px; height: 13px }
+#self strong { overflow: hidden; text-overflow: ellipsis; font-size: 19px }
+#self b { font-size: 14px; border-radius: 15px; padding: 4px 8px; background: #392e23 }
+#join, .play #chat { margin-top: 0 }
+#join p { color: #c0bed0; line-height: 1.45; margin: 0 0 14px }
+#join label { margin-top: 16px }
+#join em { font-style: normal; color: #c6adff }
+.play #feed li > span { white-space: normal; overflow-wrap: anywhere; padding: 6px 0 }
+.play #feed { scrollbar-gutter: stable }
+.play #status { flex: none }
+.play #error:empty { display: none }
+@media(max-width: 700px) {
+  .play { --space: 12px }
+  .play header { height: 48px; gap: 9px }
+  .play .private { padding: 4px 7px; font-size: 11px; gap: 5px }
+  .play main { padding: 10px; gap: 12px; min-height: 0 }
+  .play #scene { width: min(100%, clamp(166px, calc(56.25svh - 222px), 360px)); border-radius: 14px }
+  .play .card { padding: 12px; border-radius: 15px }
+  .play h1, #self strong { font-size: 17px }
+  .play input { font-size: 16px }
+  .play #gifts button { height: 87px; gap: 3px }
+  .play #gifts img { width: 34px }
+  .play .gift-heading { margin-bottom: 8px }
+  .play .activity { height: 205px }
+  .play #feed { margin-top: 6px }
+}

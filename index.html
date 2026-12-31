@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0d0d14">
+  <title>Sundown · Rooftop Pool Party</title>
+  <link rel="icon" href="/sun.svg">
+  <script type="module" src="/src/main.ts"></script>
+</head>
+<body>
+  <main>
+    <section id="scene" aria-label="Rooftop Pool Party">
+      <canvas id="venue" width="1080" height="1920"></canvas>
+      <div id="wall">
+        <h2><i data-lucide="crown"></i>VIP Table Hosts</h2>
+        <ol></ol>
+      </div>
+      <canvas id="people" width="1080" height="1920"></canvas>
+      <div id="names"></div>
+      <div id="booth"><span></span><strong></strong><span></span></div>
+      <div id="invitation"><i data-lucide="message-circle"></i> Comment to join</div>
+      <div id="fx"></div>
+    </section>
+  </main>
+  <template id="studio">
+    <header>
+      <div class="brand"><img src="/sun.svg" alt="">Sundown</div>
+      <span class="subtitle">Rehearsal studio</span>
+      <button id="audio" aria-pressed="false"><i data-lucide="volume-x"></i><span>Sound off</span></button>
+      <a href="/?capture" target="_blank" rel="noopener"><i data-lucide="scan"></i>Open capture<i data-lucide="arrow-up-right"></i></a>
+    </header>
+    <aside>
+      <section class="card">
+        <div class="row">
+          <h1><i data-lucide="sliders-horizontal"></i>Simulator</h1>
+          <span id="status" role="status">Connecting</span>
+        </div>
+        <fieldset disabled>
+          <label for="username">Username</label>
+          <div class="field">
+            <i data-lucide="at-sign"></i>
+            <input id="username" value="nova" maxlength="18" pattern="[a-zA-Z0-9_.]+" required autocomplete="off" spellcheck="false">
+            <button id="random" aria-label="Random username" title="Random username"><i data-lucide="dices"></i></button>
+          </div>
+          <form id="chat" class="row">
+            <input aria-label="Comment" placeholder="Type a comment to join..." maxlength="100" required autocomplete="off">
+            <button aria-label="Send comment" title="Send comment" class="primary"><i data-lucide="send-horizontal"></i></button>
+          </form>
+          <div class="row gift-heading"><h3>Send a gift</h3><small>Coins per streak</small></div>
+          <div id="gifts"></div>
+          <form id="custom" class="row">
+            <div class="field">
+              <span class="coin"></span>
+              <input type="number" aria-label="Custom coins" placeholder="Custom amount" min="1" max="999999" required>
+            </div>
+            <button class="primary"><i data-lucide="gift"></i>Send gift</button>
+          </form>
+          <div id="error" role="alert"></div>
+        </fieldset>
+      </section>
+      <section class="card activity">
+        <div class="row">
+          <h2><i data-lucide="activity"></i>Activity</h2>
+          <div class="count"><i data-lucide="users-round"></i><span id="count"></span></div>
+          <button id="fill" disabled><i data-lucide="user-round-plus"></i>Fill crowd</button>
+          <button id="reset" disabled title="Reset party" aria-label="Reset party"><i data-lucide="rotate-ccw"></i></button>
+        </div>
+        <ol id="feed" aria-live="polite"></ol>
+      </section>
+    </aside>
+  </template>
+</body>
+</html>
