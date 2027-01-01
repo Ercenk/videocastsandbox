@@ -11,8 +11,38 @@ import { createHostedServer } from '../server/hosted.ts'
 import type { GameDefinition, Message, Snapshot } from '../src/protocol.ts'
 import starter from '../templates/starter/server.ts'
 import type { MeterState } from '../templates/starter/shared.ts'
+import iftar from '../games/iftar-sofrasi/server.ts'
+import type { SeasonalState } from '../src/seasonal.ts'
 
 const registry = new Map<string, GameDefinition>([['starter', starter], ['pool', pool]])
+
+async function seasonalPrivateRooms(t: TestContext) {
+  const { http, ws } = await serve(t, 'true', undefined, new Map([['iftar', iftar]]))
+  const path = '/iftar/party?play&room=aaaaaaaaaaaaaaaa'
+  assert.equal((await http('/iftar/play?room=aaaaaaaaaaaaaaaa')).status, 403)
+  await assert.rejects(once(ws(await sign(), path), 'open'), /403/)
+  const token = await sign(alice)
+  await assert.rejects(once(ws(token, path + '&session=' + randomUUID()), 'open'), /403/)
+  const a = connect<SeasonalState>(ws(token, path))
+  const b = connect<SeasonalState>(ws(token, '/iftar/party?play&room=bbbbbbbbbbbbbbbb'))
+  await a.state(); await b.state()
+  for (const c of [a, b]) {
+    c.send({ type: 'join', name: 'Ayşe', text: 'katıl' })
+    assert.equal((await c.state()).self, 'Ayşe')
+  }
+  await a.reject({ type: 'action', name: 'Ömer', action: { kind: 'boost', item: 'stove' } })
+  a.send({ type: 'action', action: { kind: 'boost', item: 'stove' } })
+  assert.deepEqual((await a.state()).players[0].boosts, ['stove'])
+  const capA = connect<SeasonalState>(ws(token, '/iftar/party?capture&room=aaaaaaaaaaaaaaaa'))
+  const capB = connect<SeasonalState>(ws(token, '/iftar/party?capture&room=bbbbbbbbbbbbbbbb'))
+  assert.deepEqual((await capA.state()).players[0].boosts, ['stove'])
+  const other = await capB.state()
+  assert.deepEqual(other.players[0].boosts, [])
+  assert.equal(other.self, undefined)
+  capA.send({ type: 'action', action: { kind: 'boost', item: 'stove' } })
+  const [code] = await once(capA.client, 'close')
+  assert.equal(code, 1008)
+}
 
 const env = {
   SUNDOWN_HOSTNAME: 'scene.example.test',
@@ -94,8 +124,38 @@ function connect<S extends Snapshot = Party>(client: WebSocket) {
     assert.equal(message.type, 'error')
     return message.message
   }
-  return { client, send: (command: unknown) => client.send(JSON.stringify(command)), state, reject }
+  return { client, send: (command: unknown) => client.send(JSON.stringify(command)), read, state, reject }
 }
+
+test('seasonal private rooms retain Access gates, sender authority, capture denial and room isolation', { timeout: 5000 }, seasonalPrivateRooms)
+
+test('protected shared matchmaking splits a running room without granting another identity its alias', { timeout: 5000 }, async t => {
+  let now = Date.now()
+  t.mock.method(Date, 'now', () => now)
+  const { ws } = await serve(t, 'true', undefined, new Map([['iftar', iftar]]))
+  const tokenA = await sign(alice), tokenB = await sign(bob)
+  const path = '/iftar/party?play'
+  const a = connect<SeasonalState>(ws(tokenA, path))
+  await a.state()
+  a.send({ type: 'join', name: 'Ayşe', text: 'katıl' })
+  const first = await a.state()
+  assert.ok(first.type === 'state' && first.room)
+  now += 10_001
+  const b = connect<SeasonalState>(ws(tokenB, path))
+  const before = await b.state()
+  assert.equal(before.self, null)
+  b.send({ type: 'join', name: 'Ömer', text: 'katıl' })
+  const next = await b.state()
+  assert.ok(next.type === 'state' && next.room !== first.room && next.phase === 'waiting')
+  assert.ok(next.starts - now <= 15_000)
+  const otherTab = connect<SeasonalState>(ws(tokenA, path))
+  const restored = await otherTab.state()
+  assert.ok(restored.type === 'state' && restored.room === first.room && restored.self === 'Ayşe')
+  otherTab.send({ type: 'join', name: 'Cem', text: 'katıl' })
+  let refusal = await otherTab.read()
+  while (refusal.type === 'state') refusal = await otherTab.read()
+  assert.equal(refusal.message, 'Bu odaya zaten katıldınız.')
+})
 
 test('hosted startup requires a single hostname, Cloudflare team domain, AUD and built index', () => {
   for (const name of Object.keys(env)) {

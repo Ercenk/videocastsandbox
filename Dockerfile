@@ -30,6 +30,7 @@ COPY --from=runtime-deps /app/node_modules ./node_modules
 COPY --from=build /app/dist-hosted ./dist-hosted
 COPY package.json ./
 COPY src/protocol.ts ./src/protocol.ts
+COPY src/seasonal.ts ./src/seasonal.ts
 COPY --from=build /app/runtime-games ./games
 COPY --from=build /app/server ./server
 USER node

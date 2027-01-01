@@ -6,6 +6,8 @@ import { InputError } from './adapter.ts'
 import { games } from './games.ts'
 import { Room, type Seed } from './room.ts'
 import { roomClock } from './scene.ts'
+import { RoomDirectory, roomKey } from './sessions.ts'
+import { seasonalSocket } from './seasonal-socket.ts'
 
 const seeds = new Map<string, Seed>()
 for (const slug of games.keys()) {
@@ -29,13 +31,37 @@ export function attachParty(server: HttpServer, registry: ReadonlyMap<string, Ga
   const first = registry.keys().next().value
   if (!first) throw new Error('Register at least one game.')
   const studios = new Map(Array.from(registry, ([slug, game]) => [slug, studio(slug, game)]))
+  const rooms = new RoomDirectory(registry)
+  const players = new WebSocketServer({ noServer: true, maxPayload: 8192 })
   server.once('close', () => {
+    rooms.stop()
+    players.close()
     for (const session of studios.values()) {
       session.stop()
       session.sockets.close()
     }
   })
   server.on('upgrade', (request, socket, head) => {
+    const url = new URL(request.url ?? '/', 'http://localhost')
+    const direct = /^\/([^/]+)\/party$/.exec(url.pathname)
+    const game = direct && registry.get(direct[1])
+    if (game?.meta.direct) {
+      const { host, origin } = request.headers
+      const port = request.socket.localPort
+      const roomId = roomKey(url.searchParams.get('room'))
+      const mode = url.searchParams.has('play') ? 'play' : url.searchParams.has('capture') ? 'capture' : ''
+      const id = url.searchParams.get('session')
+      if ((host !== `127.0.0.1:${port}` && host !== `localhost:${port}`) || origin !== `http://${host}` ||
+        roomId === null || !mode || (mode === 'play' && !/^[a-f0-9-]{36}$/.test(id ?? '')) ||
+        [...url.searchParams.keys()].some(key => !['play', 'capture', 'room', 'session'].includes(key))) {
+        socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n')
+        return
+      }
+      players.handleUpgrade(request, socket, head, client => {
+        seasonalSocket(client, rooms, { slug: direct![1], scope: roomId, id: mode === 'play' ? id! : null })
+      })
+      return
+    }
     const route = /^(?:\/([^/?]+))?\/party(\?capture)?$/.exec(request.url ?? '')
     const session = route && studios.get(route[1] ?? first)
     if (!session) {

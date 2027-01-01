@@ -1,0 +1,252 @@
+.sila-yolu .sila-scene {
+  touch-action: none;
+  background: linear-gradient(#61c9f0, #ffdfa0 58%, #61a759);
+}
+
+.sila-yolu .sila-sign {
+  position: absolute;
+  top: 17.5%;
+  left: 40%;
+  right: 4%;
+  z-index: 2;
+  min-width: 0;
+  padding: 1.2cqw 1.5cqw;
+  border: 2px solid #fff3cc;
+  border-radius: 1.5cqw;
+  color: #fff8df;
+  background: #197d74;
+  box-shadow: 0 3px 0 #125952, 0 8px 18px #163f5930;
+  text-align: center;
+  pointer-events: none;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 1.5cqw;
+  align-items: center;
+  min-height: 7cqh;
+}
+
+.sila-yolu .sila-place { display: flex; align-items: baseline; gap: .3cqw; color: #fff0b0 }
+.sila-yolu .sila-place-number { font-size: clamp(32px,9cqw,86px); line-height: 1.15; transform-origin: center }
+.sila-yolu .sila-field-size { font-size: clamp(12px,3cqw,29px); color: #d7eee1 }
+.sila-yolu .sila-rivals { display: grid; gap: 1cqw; min-width: 0 }
+.sila-yolu .sila-ahead, .sila-yolu .sila-behind { display: flex; gap: .9cqw; align-items: center; padding: .8cqw 1cqw; border-radius: 2cqw; background: #115c59; font-size: clamp(11px,2.7cqw,26px); line-height: 1.3; min-width: 0 }
+.sila-yolu .sila-ahead svg, .sila-yolu .sila-behind svg { width: 3cqw; height: 3cqw; flex-shrink: 0; color: #b6efce }
+.sila-yolu .sila-behind svg { color: #ffd794 }
+.sila-yolu .sila-rival-name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
+.sila-yolu .sila-rival-gap { margin-left: auto; color: #ffe69a }
+.sila-yolu .sila-sign.is-neutral { display: flex; justify-content: center }
+.sila-yolu .sila-race-start { font-size: clamp(16px,4cqw,38px); line-height: 1.3 }
+.sila-yolu.is-practicing .sila-sign { display: none }
+.sila-yolu.is-practicing .sila-progress { top: 29.5%; left: 6%; right: 6% }
+.sila-yolu .sila-progress { position: absolute; top: 26%; left: 4%; right: 4%; z-index: 2; display: flex; align-items: center; gap: 2.5cqw; height: 2.8cqh; padding: 0 2cqw; border-radius: 3cqw; color: #fff4d2; background: #164b58e8; pointer-events: none; font-size: clamp(11px,2.7cqw,26px) }
+.sila-yolu .sila-progress strong { max-width: 22%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
+.sila-yolu .sila-progress > span { min-width: 7%; text-align: right; white-space: nowrap }
+.sila-yolu .sila-milestones { position: relative; flex: 1; height: 2px; margin: 0 2cqw; background: #ffffff70 }
+.sila-yolu .sila-milestones i { position: absolute; top: 50%; width: 1.5cqw; height: 1.5cqw; transform: translate(-50%,-50%); border-radius: 50%; background: #bddbd3; border: 1px solid #1d5e66 }
+.sila-yolu .sila-milestones .passed { background: #ffdb79 }
+.sila-yolu .sila-route-car { position: absolute; top: 50%; width: 6.5cqw; transform: translate(-50%,-55%) }
+.sila-yolu .sila-route-car svg { display: block; width: 100%; filter: drop-shadow(0 1px 1px #164b58) }
+.sila-yolu .object-feedback.rival-feedback { top: 29% !important; left: 50% !important; width: 90%; max-width: 90%; font-size: clamp(11px,2.8cqw,26px); padding: 8px; border-color: #9bd5bb; background: #f0ffe4 }
+.sila-yolu .sila-finish { position: absolute; top: 36%; left: 6%; right: 4%; z-index: 4; text-align: center; padding: 9px; border-radius: 12px; color: #315d56; background: #fff0cddd }
+.sila-yolu .sila-finish strong, .sila-yolu .sila-finish span { display: block; font-size: clamp(12px,3cqw,29px); line-height: 1.4 }
+.sila-yolu .sila-finish span { font-size: clamp(10px,2.6cqw,24px) }
+.sila-yolu.sila-finishing .seasonal-results { visibility: hidden; pointer-events: none }
+.sila-yolu .sila-self { background: #ffd970; border: 1px solid #fff4bc }
+
+.sila-yolu .world-label.sila-wish-spark { border: 1px solid #fff8e4; background: #ffdb79; font-size: clamp(9px, 2.1cqw, 21px); padding: 2px 6px }
+.sila-yolu .world-label.sila-wish-spark.fulfilled { background: #226e57; color: #fff2c2 }
+.sila-yolu .world-label.sila-driver { font-size: clamp(8px, 1.9cqw, 18px); padding: 2px 6px; background: #e4f2e8de }
+.sila-yolu .world-label.sila-event-name { color: #fff7da; background: #24546fe8; font-size: clamp(10px, 2.4cqw, 24px) }
+.sila-yolu .world-label.sila-pickup-feedback { display: none }
+.sila-yolu button.world-target.sila-lane-target { z-index: 0; width: 29%; height: 12%; border-radius: 25%; touch-action: none }
+.sila-yolu button.world-target.sila-present-target { z-index: 2; width: 19%; height: 10% }
+.sila-yolu button.world-target.sila-trunk-target { z-index: 3; width: 11.5%; height: 6%; border-radius: 25% }
+.sila-yolu button.world-target.sila-trunk-target:enabled { outline: 1px dashed #fff3ac; outline-offset: -3px; background: #ffdf7525 }
+.sila-yolu .sila-cargo {
+  position: absolute;
+  right: 4%;
+  top: 35%;
+  z-index: 3;
+  width: 38%;
+  display: grid;
+  grid-template-columns: 9cqw minmax(0, 1fr);
+  gap: 1.5cqw;
+  align-items: center;
+  padding: 1.5cqw 2cqw 1.5cqw 1cqw;
+  border: 1px solid #fff7d9;
+  border-radius: 5px 16px 16px 5px;
+  background: #fff0d3f5;
+  box-shadow: 0 3px 0 #6c73545c;
+  color: #345b54;
+  text-shadow: none;
+  pointer-events: none;
+}
+
+.sila-yolu .sila-cargo strong { display: block; font-size: clamp(12px, 3cqw, 28px) }
+.sila-yolu .sila-trunk-copy > span { display: block; margin-top: 3px; font-size: clamp(9px, 2.1cqw, 21px); line-height: 1.25 }
+.sila-yolu .sila-trunk-art svg { display: block; width: 100%; height: auto }
+.sila-yolu .sila-cargo.at-stop { background: #ffdc84 }
+.sila-yolu .world-cue { max-width: 93%; white-space: normal; font-size: clamp(10px, 2.7cqw, 25px); padding: 8px 12px }
+.sila-yolu .sila-welcome { position: absolute; inset: 55% 3% 0; z-index: 3; text-align: center; pointer-events: none; color: #fff8df; text-shadow: 0 2px 8px #2c5347, 0 1px 2px #254d39 }
+.sila-yolu .sila-welcome h2 { font-size: clamp(23px, 6cqw, 58px); margin: 0; line-height: 1.1 }
+.sila-yolu .sila-welcome p { font-size: clamp(11px, 2.8cqw, 27px); margin: 5px 0 }
+.sila-yolu button.sila-skip { position: absolute; bottom: 22%; left: 50%; transform: translateX(-50%); pointer-events: auto; font-size: clamp(11px, 2.8cqw, 27px); background: #fff2c9; border-radius: 24px; max-width: 85% }
+.sila-yolu.is-capture .sila-skip,
+.sila-yolu.is-capture .sila-lane-target,
+.sila-yolu.is-capture .sila-present-target,
+.sila-yolu.is-capture .sila-trunk-target,
+.sila-yolu[data-phase=waiting] .sila-cargo { display: none }
+
+.sila-yolu[data-phase=results] .seasonal-results {
+  inset: 22% 4% auto;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  max-height: none;
+  overflow: visible;
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+  color: #284f4d;
+  --result-row-height: 5.4cqh;
+  --result-row-gap: 1.2cqw;
+  --result-visible-rows: 3;
+}
+
+.sila-yolu[data-phase=results] .seasonal-results h2 {
+  position: relative;
+  display: table;
+  margin: 0 auto 1.8cqw;
+  padding: 1.8cqw 6cqw 1.8cqw 11cqw;
+  border-block: 2px solid #fff3be;
+  border-radius: 4px;
+  background: #e76d76;
+  color: #fff8d9;
+  font-size: clamp(18px, 4.7cqw, 42px);
+  text-shadow: 0 2px #a5475e;
+  box-shadow: 0 3px 0 #ad5363;
+  transform: rotate(-1deg);
+}
+
+.sila-yolu .sila-finish-medal {
+  position: absolute;
+  left: 1cqw;
+  top: 50%;
+  width: 9cqw;
+  height: 11cqw;
+  transform: translateY(-50%) rotate(-9deg);
+}
+
+.sila-yolu[data-phase=results] .seasonal-results > p:not(.results-scroll-hint) { display: none }
+.sila-yolu[data-phase=results] .seasonal-results ol {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: var(--result-row-height);
+  gap: var(--result-row-gap) 1.8cqw;
+  max-height: none;
+  margin: 0;
+  padding: 2px 2px 5px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  scrollbar-width: thin;
+  scrollbar-color: #3b8b79 #fff0c1;
+}
+
+.sila-yolu[data-phase=results] .seasonal-results li {
+  display: grid;
+  grid-template-columns: 5cqw minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 2px 1cqw;
+  min-width: 0;
+  margin: 0;
+  padding: 1cqw 1.5cqw 1cqw .8cqw;
+  border: 1px solid #fff7da;
+  border-radius: 3px 12px 12px 3px;
+  background: #fff2d6f5;
+  color: #285752;
+  box-shadow: 0 2px 0 #4c856e60;
+  line-height: 1.1;
+  font-size: clamp(11px, 3cqw, 29px);
+}
+
+.sila-yolu[data-phase=results] .seasonal-results li.is-self {
+  background: #ffda7c;
+  color: #563d3e;
+  border-color: #fff7d3;
+  box-shadow: 0 2px 0 #c88d51;
+}
+
+.sila-yolu .sila-rank-medal { grid-row: 1 / 3; line-height: 0 }
+.sila-yolu .sila-rank-medal svg { display: block; width: 100%; height: auto }
+.sila-yolu .sila-ribbon-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; line-height: 1.4; padding-block: 2px }
+.sila-yolu .sila-ribbon-points { font-size: clamp(12px, 3.2cqw, 31px); font-variant-numeric: tabular-nums }
+.sila-yolu[data-phase=results] .seasonal-results small.sila-ribbon-parts {
+  grid-column: 2 / 4;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  white-space: nowrap;
+  opacity: .9;
+  font-size: clamp(9px, 2.2cqw, 22px);
+  line-height: 1.2;
+}
+.sila-yolu .sila-ribbon-parts span { display: inline-flex; align-items: center; gap: 3px }
+.sila-yolu .sila-ribbon-parts svg { width: 11px; height: 12px }
+
+.sila-yolu[data-phase=results] .seasonal-results > button.primary-action {
+  position: absolute;
+  top: 64cqh;
+  left: 50%;
+  width: auto;
+  min-width: 48%;
+  min-height: 44px;
+  max-width: 82%;
+  padding: 2.3cqw 5cqw;
+  border: 2px solid #fff2bd;
+  border-radius: 28px;
+  background: #ffd273;
+  color: #5a4542;
+  font-size: clamp(12px, 3cqw, 29px);
+  box-shadow: 0 3px 0 #ba7d50;
+  transform: translateX(-50%);
+}
+
+.sila-yolu .sila-welcome.is-results { top: 55% }
+.sila-yolu.has-large-results:not(.sila-results-intro) .sila-welcome.is-results { top: 60% }
+.sila-yolu .sila-welcome.is-results h2 { color: #fff8db; text-shadow: 0 2px 0 #35684b, 0 3px 9px #35684b80 }
+.sila-yolu .sila-welcome.is-results p { display: inline-block; padding: 1cqw 3cqw; border-radius: 20px; background: #fff0ccf2; color: #315d50; text-shadow: none }
+.sila-yolu[data-phase=results] .sila-skip { display: none }
+.sila-yolu.sila-results-intro .seasonal-results { visibility: hidden; pointer-events: none }
+.sila-yolu.sila-results-intro .sila-welcome.is-results { top: 37% }
+
+.sila-yolu.is-phone .sila-scene { touch-action: pinch-zoom }
+.sila-yolu.is-phone .sila-sign { top: calc(var(--safe-top) + 8px); left: 38%; right: 8px; min-height: 60px }
+.sila-yolu.is-phone .sila-ahead, .sila-yolu.is-phone .sila-behind { font-size: 12px; min-height: 20px; padding: 2px 3px }
+.sila-yolu.is-phone .sila-progress { top: calc(var(--safe-top) + 108px); left: 8px; right: 8px; height: 24px; font-size: 12px }
+.sila-yolu.is-phone .sila-cargo { top: calc(var(--safe-top) + 72px); left: 8px; right: 8px; width: auto; grid-template-columns: 20px minmax(0,1fr); gap: 8px; padding: 4px 8px; min-height: 28px }
+.sila-yolu.is-phone .sila-cargo strong { font-size: 12px; line-height: 1.2; white-space: nowrap }
+.sila-yolu.is-phone .sila-trunk-copy { display: flex; align-items: center; gap: 8px }
+.sila-yolu.is-phone .sila-trunk-copy > span { font-size: 12px; line-height: 1.2; margin-top: 0; white-space: nowrap }
+.sila-yolu.is-phone .world-label { font-size: 12px; line-height: 1.2; padding: 3px 5px }
+.sila-yolu.is-phone.has-coach .sila-wish-spark { visibility: hidden }
+.sila-yolu.is-phone .world-target.sila-lane-target { height: 44px; min-height: 44px; width: 29% }
+.sila-yolu.is-phone .world-target.sila-trunk-target { width: 44px; height: 44px }
+.sila-yolu.is-phone .world-cue { top: calc(var(--safe-top) + 140px); bottom: auto; left: 8px; right: 8px; width: auto; max-width: none; transform: none; padding: 6px 8px; font-size: 12px }
+.seasonal .sila-yolu.is-phone .coach-panel, .seasonal .sila-yolu.is-phone .coach-panel.coach-above,
+.seasonal .sila-yolu.is-phone .object-feedback.rival-feedback, .seasonal .sila-yolu.is-phone .object-feedback { top: calc(var(--safe-top) + 140px) !important }
+.sila-yolu.is-phone .sila-finish { top: calc(var(--safe-top) + 188px); font-size: 16px }
+.sila-yolu.is-phone .sila-finish strong, .sila-yolu.is-phone .sila-finish span { font-size: 12px; line-height: 1.4 }
+.sila-yolu.is-phone .sila-welcome p, .sila-yolu.is-phone button.sila-skip { font-size: 12px }
+.sila-yolu.is-phone[data-phase=results] .seasonal-results { top: calc(var(--safe-top) + 68px); left: 8px; right: 8px; --result-row-height: 44px; --result-row-gap: 4px; --result-visible-rows: 3 }
+.sila-yolu.is-phone[data-phase=results] .seasonal-results h2 { font-size: 20px; margin-bottom: 6px; padding: 6px 16px 6px 40px }
+.sila-yolu.is-phone[data-phase=results] .seasonal-results > p:not(.results-scroll-hint) { font-size: 12px; line-height: 1.25; padding: 4px; margin: 3px 0 }
+.sila-yolu.is-phone[data-phase=results] .seasonal-results li { min-height: 44px; font-size: 12px; padding: 2px 6px; line-height: 1.1 }
+.sila-yolu.is-phone[data-phase=results] .seasonal-results small.sila-ribbon-parts { font-size: 12px; line-height: 1.2; gap: 8px }
+.sila-yolu.is-phone .sila-ribbon-name { line-height: 1.4; padding-block: 2px }
+.sila-yolu.is-phone .sila-ribbon-points { font-size: 12px }
+.sila-yolu.is-phone[data-phase=results] .seasonal-results > button.primary-action { position: static; transform: none; display: block; min-height: 44px; margin: 8px auto 0; font-size: 14px; padding: 6px 12px }
+.sila-yolu.is-phone:not(.sila-results-intro) .sila-welcome.is-results { top: auto; bottom: calc(var(--safe-bottom) + 60px) }
+.sila-yolu.is-phone .sila-welcome.is-results h2 { font-size: 20px }

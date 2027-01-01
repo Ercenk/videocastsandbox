@@ -1,0 +1,146 @@
+.bayram-ziyareti .greeting-cue {
+  position: absolute;
+  bottom: 8%;
+  left: 7%;
+  right: 7%;
+  padding: 10px 12px;
+  border-radius: 15px;
+  background: #fff4df;
+  color: #553347;
+  text-align: center;
+  font-size: clamp(13px, 3.2cqw, 28px);
+  font-weight: 800;
+  line-height: 1.4;
+}
+.bayram-ziyareti .greeting-ring {
+  position: absolute;
+  inset: -5%;
+  width: 110%;
+  height: 110%;
+  overflow: visible;
+  transform: rotate(-90deg);
+  pointer-events: none;
+}
+.bayram-ziyareti .greeting-ring circle { fill: none; stroke-width: 5 }
+.bayram-ziyareti .greeting-track { stroke: #5b354c99 }
+.bayram-ziyareti .greeting-progress { stroke: #ffe899; stroke-linecap: round; stroke-dasharray: 276.46; stroke-dashoffset: 276.46 }
+.bayram-ziyareti .hand-target[data-step=second] .greeting-progress,
+.bayram-ziyareti .hand-target[data-step=done] .greeting-progress { stroke: #bdedb3 }
+.bayram-ziyareti button.world-target { min-width: 44px; min-height: 44px }
+
+.bayram-ziyareti.bayram-phone button.house {
+  width: 16%;
+  height: 44px;
+}
+.bayram-ziyareti.bayram-phone .target-badge {
+  width: 24px;
+  height: 24px;
+  padding: 4px;
+  font-size: 12px;
+  line-height: 16px;
+}
+.bayram-ziyareti.bayram-phone button.hand-target { width: 64px; height: 64px }
+.bayram-ziyareti.bayram-phone button.heart-target { width: 48px; height: 48px }
+.bayram-ziyareti.bayram-phone button.tray-target { width: 64px; height: 48px }
+.bayram-ziyareti.bayram-phone button.tea-target { width: 48px; height: 48px }
+.bayram-ziyareti.bayram-phone button.ride-control { width: 64px; height: 44px }
+.bayram-ziyareti.bayram-phone .world-cue {
+  top: calc(104px + var(--safe-top, 0px));
+  bottom: auto;
+  left: 12px;
+  right: 12px;
+  transform: none;
+  white-space: normal;
+  font-size: 16px;
+  line-height: 1.3;
+}
+.bayram-ziyareti.bayram-phone .player-name {
+  font-size: 12px;
+  line-height: 1.35;
+  padding: 2px 5px;
+  max-width: 112px;
+}
+.bayram-ziyareti.bayram-phone[data-phase=playing] .player-name.house-obscured { visibility: hidden }
+.bayram-ziyareti.bayram-phone[data-phase=results]:has(.seasonal-results:not([hidden])) .player-name { visibility: hidden }
+.bayram-ziyareti.bayram-phone .doorway-line {
+  top: calc(170px + var(--safe-top, 0px));
+  left: 18%;
+  right: 18%;
+  padding: 5px 8px;
+  border-radius: 14px 14px 14px 3px;
+}
+.bayram-ziyareti.bayram-phone .doorway-line strong { margin: 0; font-size: 16px; line-height: 1.35 }
+.bayram-ziyareti.bayram-phone .greeting-cue {
+  top: auto;
+  bottom: calc(64px + var(--safe-bottom, 0px));
+  left: 5%;
+  right: 5%;
+  padding: 8px;
+  font-size: 16px;
+  line-height: 1.3;
+}
+.bayram-ziyareti.bayram-phone[data-phase=results] .seasonal-results {
+  top: calc(170px + var(--safe-top, 0px));
+  bottom: calc(68px + var(--safe-bottom, 0px));
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 0 4px;
+  min-height: 0;
+  --result-row-height: 36px;
+  --result-visible-rows: 4;
+}
+.bayram-ziyareti.bayram-phone[data-phase=results] .seasonal-results h2 {
+  flex: none;
+  margin: 0;
+  padding: 4px;
+  font-size: 18px;
+  line-height: 1.2;
+  transform: none;
+}
+.bayram-ziyareti.bayram-phone[data-phase=results] .seasonal-results > p:not(.results-scroll-hint) {
+  flex: none;
+  margin: 0;
+  padding: 3px 8px;
+  font-size: 12px;
+  line-height: 1.3;
+}
+.bayram-ziyareti.bayram-phone[data-phase=results] .seasonal-results ol.results-ranking {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-auto-rows: var(--result-row-height);
+  flex: none;
+  box-sizing: border-box;
+  min-height: var(--result-row-height);
+  height: calc(var(--result-row-height) * var(--result-visible-rows) + var(--result-row-gap) * (var(--result-visible-rows) - 1));
+  max-height: none;
+  margin: 0;
+  padding: 0 6px;
+  overflow: auto;
+}
+.bayram-ziyareti.bayram-phone[data-phase=results] .seasonal-results li,
+.bayram-ziyareti.bayram-phone[data-phase=results] .seasonal-results li.is-podium {
+  grid-column: 1;
+  padding: 2px 6px;
+  font-size: 12px;
+  line-height: 1.3;
+}
+.bayram-ziyareti.bayram-phone[data-phase=results] .seasonal-results li small { font-size: 12px; line-height: 1.3 }
+.bayram-ziyareti.bayram-phone[data-phase=results] .seasonal-results .results-scroll-hint {
+  flex: none;
+  margin: 0;
+  padding: 2px 4px;
+  font-size: 12px;
+  line-height: 1.3;
+}
+.bayram-ziyareti.bayram-phone[data-phase=results] .seasonal-results ol.results-own { flex: none; margin: 0; padding: 0 }
+.bayram-ziyareti.bayram-phone[data-phase=results] .seasonal-results button {
+  position: static;
+  flex: none;
+  align-self: center;
+  width: 80%;
+  min-height: 44px;
+  margin: auto 0 0;
+  transform: none;
+  font-size: 16px;
+}

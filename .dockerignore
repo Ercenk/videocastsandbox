@@ -11,4 +11,7 @@
 !server/input.ts
 !server/play.ts
 !server/scene.ts
+!server/seasonal.ts
+!server/seasonal-socket.ts
+!server/sessions.ts
 **/.env*

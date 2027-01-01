@@ -9,7 +9,7 @@ for (const slug of slugs) {
 }
 
 function localRoutes(server: ViteDevServer | PreviewServer) {
-  const routes = new Set(slugs.flatMap(slug => [`/${slug}`, `/${slug}/studio`]))
+  const routes = new Set(slugs.flatMap(slug => [`/${slug}`, `/${slug}/studio`, `/${slug}/play`]))
   server.middlewares.use((req, _res, next) => {
     const path = req.url?.split('?', 1)[0]
     if (path && routes.has(path)) req.url = '/index.html'

@@ -3,8 +3,10 @@
 [Start here](../README.md) · [Write a game](authoring.md) · [Operate the host](../HOSTING.md)
 
 **The server decides what happened; the browser draws it.** One server
-process creates one room per registered game. A capture window and a tester
-see the same game when connected to the same host and slug. A local studio
+process keeps Pool's default room and a bounded directory of seasonal rooms.
+Seasonal players share waiting rooms or select isolated private rooms.
+A capture window and a tester
+see the same game when connected to the same host, slug and room key. A local studio
 and the deployed site never share state, even if both URLs contain `pool`.
 
 ## Routes and modes
@@ -22,8 +24,58 @@ trailing slash. The browser builds the socket URL from the current origin.
 Locally, `/`, `/?capture` and the legacy `/party` socket select the first
 game. Hosted `/` and `/play` are authenticated HTTP 302 redirects to the
 first game's capture and tester pages, retaining the query string. There is
-no hosted `/party` alias. Hosted sockets accept only the exact mode suffix
-shown above, not additional query fields. A page query does not grant writes.
+no hosted `/party` alias. Pool sockets retain the exact mode suffix above.
+Seasonal sockets may additionally use `room=<16 lowercase hex characters>`.
+Local seasonal play also sends an opaque UUID `session`; hosted sockets never
+accept that identity field. A page query does not grant writes.
+
+### Structured seasonal play
+
+`GameMeta.direct` selects the optional game-owned control shell. Pool and the
+starter still use `Entry` without changes. Seasonal clients join through
+`Playtest`, then send `{type:"action",action:{kind:…}}`, never an alias.
+`Playtest` resolves the sender against a private, immutable participant-object
+binding; an expired name being reused cannot restore its previous owner's
+authority. The game's `act` validates indices, phase, ownership, timing and
+capacity and calculates scores from server time. Browser ticks animate only.
+
+[The seasonal directory](../server/sessions.ts) reuses shared waiting rooms and
+routes valid new joins away from full, running or completed rounds, including
+when the admission form became stale. The next lobby starts within ten seconds.
+Hosted matching remains behind the same Access and origin checks; shared does
+not mean anonymous. Concurrent tabs follow the same immutable identity and room.
+Private-link late arrivals watch in a separate queue and join the next round;
+they never become zero-score participants in the round they missed.
+
+[Seasonal rooms](../server/seasonal.ts) handle ten-second lobbies, deterministic
+fill, results, rematches, test balances and reconnect deadlines. Results have a
+fifteen-second automatic continuation deadline for eligible people. Readiness is
+individual; only unanimous connected humans can start early. A break is explicit,
+and a full round without accepted gameplay input excludes that person from
+automatic enrollment. An entirely paused room has no fake countdown or bot-only
+loop. Next-round Deneme reservations leave completed scoring unchanged and keep
+the original costs, earned free choices and cancellation refunds.
+
+Concurrent
+tabs reference-count the connection. A last-tab disconnect keeps the seat for
+thirty seconds, including across rematches. Returning shared players who paused
+can enter another waiting room without losing their alias, profile or balances;
+private participants stay in their linked room. Closed, unobserved seasonal
+sessions are reclaimed lazily after the reconnect grace period, stopping the old
+clock. The seasonal directory is bounded at 96 shared/private rooms per process,
+with a visible Turkish capacity error. The legacy hosted registry keeps its
+existing 100-entry bound.
+
+Unscoped capture pins the active shared round and its continuing results rather
+than chasing every new lobby. It switches predictably to another active room
+when the old room empties or everyone pauses. Private captures stay scoped.
+
+The [Turkish shell](../src/seasonal-shell.ts) owns name entry, pre-round
+Deneme choices, preset invitations, score-component lists and PNG/WhatsApp
+sharing. Each registered game owns its scene and authoritative rules.
+Minimal in-memory counters contain totals, not contacts, precise locations or
+Access identities. Local storage contains only a rehearsal key and last visit
+day; neither is an account. There is no durable telemetry/export service.
 
 ## Source map
 

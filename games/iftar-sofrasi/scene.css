@@ -1,0 +1,369 @@
+.iftar-sofrasi .seasonal-stage {
+  --iftar-dusk: 0;
+  background:
+    radial-gradient(ellipse at 79% 28%, #ffe1a1b3 0%, #f7b5783d 15%, transparent 36%),
+    linear-gradient(180deg, #3e315f 0%, #8e557a 13%, #e18d85 24%, #ffd195 33%, #cf9c88 40%, #66485e 100%);
+}
+.iftar-sofrasi .seasonal-stage::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: linear-gradient(180deg, #30204e00 0%, #30204e22 35%, #251549 100%);
+  opacity: var(--iftar-dusk);
+  pointer-events: none;
+}
+.iftar-sofrasi .world-labels { z-index: 2 }
+.iftar-sofrasi .rival-table-label { box-sizing: border-box; display: grid; width: 29cqw; padding: 3px 5px; border: 1px solid #d59a62; border-radius: 9px; background: #fff0d6ed; color: #633d50; font-size: clamp(12px, 2.5cqw, 26px); line-height: 1.35; text-align: center }
+.rival-table-label strong, .rival-table-label > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: inherit; line-height: inherit }
+.rival-table-label > span { display: flex; justify-content: center; align-items: center; gap: 3px }
+.rival-table-label svg { width: 1em; height: 1em; flex: none }
+.has-coach .rival-table-label, .has-feedback .rival-table-label { visibility: hidden }
+.iftar-sofrasi .course-strip {
+  position: absolute;
+  z-index: 3;
+  bottom: 2%;
+  left: 5%;
+  right: 5%;
+  padding: 4px 8px;
+  border-radius: 12px;
+  background: #fff1d2f5;
+  color: #633d50;
+  pointer-events: none;
+}
+.iftar-sofrasi .course-strip[hidden] { display: none }
+.iftar-sofrasi .course-heading,
+.iftar-sofrasi .iftar-scene-status { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
+.iftar-sofrasi .course-list { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px }
+.iftar-sofrasi .course-cell { display: grid; grid-template-columns: 1fr 1fr; justify-items: center; align-items: center; gap: 1px; border: 2px dashed #aa816a; border-radius: 8px; padding: 2px; font-size: clamp(12px, 2.8cqw, 24px); line-height: 1.3; text-align: center }
+.iftar-sofrasi .course-cell span { grid-column: 1 / -1; grid-row: 2; white-space: nowrap }
+.iftar-sofrasi .course-cell svg { grid-column: 1; grid-row: 1; width: clamp(20px, 5cqw, 38px); height: clamp(20px, 5cqw, 38px); opacity: .6 }
+.iftar-sofrasi .course-cell.is-filled { border-style: solid; border-color: #467c47; background: #dceec7; color: #2f5d33 }
+.iftar-sofrasi .course-cell.is-filled svg { opacity: 1 }
+.iftar-sofrasi .course-cell strong { grid-column: 2; grid-row: 1; font-variant-numeric: tabular-nums }
+.iftar-sofrasi .needs-course { outline: 3px solid #ad3658; outline-offset: 2px; animation: iftar-course-pulse .7s ease-in-out 4 }
+@keyframes iftar-course-pulse { 50% { outline-width: 6px; outline-color: #f0ad4a } }
+.iftar-sofrasi button.world-target { min-width: 44px; min-height: 44px }
+.iftar-sofrasi button.world-target.stove,
+.iftar-sofrasi .stove-readout {
+  width: 23%;
+  height: 11%;
+  border-radius: 45%;
+}
+.iftar-sofrasi .stove-readout { padding: 0; background: none; box-shadow: none }
+.iftar-sofrasi .cook-ring {
+  position: absolute;
+  width: 108%;
+  height: 108%;
+  left: -4%;
+  top: -4%;
+  overflow: visible;
+  transform: rotate(-90deg);
+  filter: drop-shadow(0 1px 3px #502d3e80);
+  pointer-events: none;
+}
+.iftar-sofrasi .cook-ring circle { fill: none; stroke-width: 3 }
+.iftar-sofrasi .ring-track { stroke: #ffe0aa40 }
+.iftar-sofrasi .ring-value { stroke: #ffce75; stroke-linecap: round; stroke-dasharray: 276.46; stroke-dashoffset: 276.46 }
+.iftar-sofrasi .stove-readout[data-state=ready] .ring-value { stroke: #b7efac }
+.iftar-sofrasi .stove-readout[data-state=cold] .ring-value { stroke: #a6c5e0 }
+.iftar-sofrasi .stove-readout[data-state=cold] .ring-track { stroke: #a6c5e0 }
+.iftar-sofrasi .stove-readout[data-state=empty]:not(.selected) .cook-ring,
+.iftar-sofrasi .stove-readout[data-state=closed] .cook-ring { visibility: hidden }
+.iftar-sofrasi .stove-readout.selected .ring-track { stroke: #ffe8ac; stroke-dasharray: 3 6; stroke-width: 2 }
+.iftar-sofrasi .stove-state {
+  position: absolute;
+  left: 50%;
+  bottom: -7%;
+  transform: translateX(-50%);
+  font-size: clamp(10px, 2.6cqw, 25px);
+  font-weight: 800;
+  color: #fff3d6;
+  text-shadow: 0 2px 3px #3a203b, 0 0 10px #3a203b;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.iftar-sofrasi .stove-readout[data-state=ready] .stove-state { color: #d7ffd2 }
+.iftar-sofrasi .stove-readout[data-state=cold] .stove-state { color: #d0e7f8 }
+.iftar-sofrasi button.world-target.dish-target {
+  width: 22%;
+  height: 7%;
+  border-radius: 50%;
+}
+.iftar-sofrasi button.world-target.dish-target:hover:enabled { box-shadow: inset 0 0 0 2px #fff2bd99; background: #ffe7b51a }
+.iftar-sofrasi .dish-tip {
+  display: none;
+  position: absolute;
+  left: 50%;
+  bottom: 92%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 43cqw;
+  border-radius: 10px 10px 10px 2px;
+  padding: 5px 8px;
+  background: #fff1cd;
+  color: #693e50;
+  box-shadow: 0 3px 8px #623c4a44;
+  font-size: clamp(10px, 2.6cqw, 25px);
+  font-weight: 800;
+  line-height: 1.2;
+  pointer-events: none;
+}
+.iftar-sofrasi .dish-name { display: none }
+.iftar-sofrasi .dish-target:focus-visible .dish-tip,
+.iftar-sofrasi .dish-target.is-selected .dish-tip { display: block }
+.iftar-sofrasi .dish-target.column-left .dish-tip { left: 0; transform: none }
+.iftar-sofrasi .dish-target.column-right .dish-tip { left: auto; right: 0; transform: none }
+.iftar-sofrasi button.world-target.guest-target { width: 17%; height: 9%; border-radius: 45% }
+.iftar-sofrasi button.world-target.guest-target.can-seat { box-shadow: 0 3px 0 -1px #fff0ab }
+.iftar-sofrasi .guest-name {
+  background: #fff0cded;
+  color: #654357;
+  padding: 2px 6px;
+  font-size: clamp(9px, 2.4cqw, 23px);
+}
+.iftar-sofrasi .stove-expiry {
+  background: none;
+  color: #fff2cf;
+  padding: 0;
+  box-shadow: none;
+  font-size: clamp(8px, 2.1cqw, 20px);
+  text-shadow: 0 2px 4px #402238;
+}
+.iftar-sofrasi .street-name {
+  max-width: 29cqw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 2px 5px;
+  border-radius: 3px;
+  background: #fff0cfed;
+  color: #683e43;
+  box-shadow: 0 2px 0 #b96d4c;
+  font-size: clamp(10px, 2.7cqw, 27px);
+  line-height: 1.4;
+  text-align: center;
+}
+.iftar-sofrasi .treat-note {
+  font-size: clamp(8px, 2cqw, 18px);
+  background: #f7dfb4e8;
+}
+.iftar-sofrasi[data-phase=results] .seasonal-results {
+  top: 19%;
+  left: 4%;
+  right: 4%;
+  height: auto;
+  max-height: none;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  --result-row-height: 5.4cqh;
+  --result-row-gap: 4px;
+  --result-visible-rows: 2;
+  gap: 5px;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  backdrop-filter: none;
+  overflow: visible;
+  text-align: center;
+}
+.iftar-sofrasi[data-phase=results] .seasonal-results h2 {
+  flex: 0 0 auto;
+  margin: 0;
+  padding: 8px 18px;
+  background: #b94768;
+  color: #fff0be;
+  font-size: clamp(22px, 5.6cqw, 54px);
+  text-shadow: 0 2px #763450;
+  clip-path: polygon(0 0, 100% 0, 97% 50%, 100% 100%, 0 100%, 3% 50%);
+}
+.iftar-sofrasi[data-phase=results] .seasonal-results > p:not(.results-scroll-hint) {
+  flex: 0 0 auto;
+  align-self: center;
+  margin: 0;
+  padding: 5px 13px;
+  border-radius: 0 0 12px 12px;
+  background: #ffe0a2;
+  color: #713e53;
+  font-size: clamp(11px, 2.8cqw, 26px);
+  font-weight: 800;
+}
+.iftar-sofrasi[data-phase=results] .seasonal-results ol {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: var(--result-row-height);
+  align-content: start;
+  gap: var(--result-row-gap) 7px;
+  margin: 2px 0;
+  padding: 2px;
+  overflow-y: auto;
+  max-height: none;
+  scrollbar-width: thin;
+  scrollbar-color: #e9bf83 transparent;
+}
+.iftar-sofrasi[data-phase=results] .seasonal-results li {
+  padding: 5px 6px;
+  border-radius: 2px 9px 9px 2px;
+  background: #fff1d2e8;
+  color: #633d58;
+  font-size: clamp(10px, 2.55cqw, 24px);
+  text-align: left;
+}
+.iftar-sofrasi[data-phase=results] .seasonal-results li.is-self {
+  background: #ffda8b;
+  color: #5d334b;
+}
+.iftar-sofrasi[data-phase=results] .seasonal-results li small {
+  margin-top: 2px;
+  font-size: clamp(8px, 2cqw, 19px);
+}
+.iftar-sofrasi .iftar-score-parts { display: flex; align-items: center; gap: 6px; white-space: nowrap; font-variant-numeric: tabular-nums }
+.iftar-sofrasi .iftar-score-parts span { display: inline-flex; align-items: center; gap: 2px }
+.iftar-sofrasi .iftar-score-parts svg { width: 1.35em; height: 1.35em; flex: none }
+.iftar-sofrasi[data-phase=results] .seasonal-results button {
+  position: absolute;
+  top: 67cqh;
+  left: 50%;
+  transform: translateX(-50%);
+  width: auto;
+  min-width: 55%;
+  min-height: 44px;
+  padding: 8px 18px;
+  border-radius: 24px;
+  font-size: clamp(12px, 3cqw, 28px);
+}
+.iftar-sofrasi .banquet-welcome { display: none; position: absolute; z-index: 3; top: 27%; left: 5%; right: 5%; text-align: center; color: #fff3cc; text-shadow: 0 2px 6px #5a284b }
+.iftar-sofrasi .banquet-welcome h2 { font-size: clamp(26px,7cqw,65px); margin: 0 }
+.iftar-sofrasi .banquet-welcome p { margin: 6px 0 0; font-weight: 700 }
+.iftar-sofrasi.iftar-results-intro .seasonal-results { visibility: hidden; pointer-events: none }
+.iftar-sofrasi.iftar-results-intro .banquet-welcome:not([hidden]) { display: block }
+.iftar-sofrasi.is-capture .world-target { display: none }
+.iftar-sofrasi.iftar-phone .course-strip {
+  left: 8px;
+  right: 8px;
+  bottom: calc(64px + var(--safe-bottom, 0px));
+  padding: 3px;
+  border-radius: 9px;
+}
+.iftar-sofrasi.iftar-phone .course-list { gap: 4px }
+.iftar-sofrasi.iftar-phone .course-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  padding: 0;
+  border-width: 1px;
+  font-size: 12px;
+  line-height: 16px;
+}
+.iftar-sofrasi.iftar-phone .course-cell svg { display: none }
+.iftar-sofrasi.iftar-phone button.world-target.stove,
+.iftar-sofrasi.iftar-phone .stove-readout { width: 26%; height: 56px }
+.iftar-sofrasi.iftar-phone .stove-state { font-size: 12px; bottom: -3px }
+.iftar-sofrasi.iftar-phone .stove-expiry {
+  width: 26%;
+  margin-top: 5px;
+  font-size: 12px;
+  line-height: 14px;
+  white-space: normal;
+  text-align: center;
+}
+.iftar-sofrasi.iftar-phone .stove-expiry.has-stove-state { display: none }
+.iftar-sofrasi.iftar-phone button.world-target.dish-target {
+  width: 22%;
+  height: 56px;
+  margin-top: 10px;
+  border-radius: 14px;
+}
+.iftar-sofrasi.iftar-phone .dish-name {
+  display: block;
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  color: #fff3d6;
+  text-shadow: 0 1px 3px #402238, 0 0 4px #402238;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 16px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.iftar-sofrasi.iftar-phone[data-phase=waiting]:not(.is-practicing) .dish-name { visibility: hidden }
+.iftar-sofrasi.iftar-phone .dish-target .dish-tip {
+  inset: auto 0 0;
+  transform: none;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: none;
+  padding: 2px;
+  border-radius: 10px;
+  font-size: 12px;
+  line-height: 14px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.iftar-sofrasi.iftar-phone .dish-target:is(:focus-visible, .is-selected) .dish-name { visibility: hidden }
+.iftar-sofrasi.iftar-phone button.world-target.guest-target { width: 52px; height: 44px }
+.iftar-sofrasi.iftar-phone .guest-name { margin-top: 14px; font-size: 12px; line-height: 16px }
+.iftar-sofrasi.iftar-phone.is-practicing:has(.coach-panel[data-step=complete]) .guest-name { visibility: hidden }
+.iftar-sofrasi.iftar-phone .treat-note { font-size: 12px }
+.iftar-sofrasi.iftar-phone .street-name { font-size: 12px; line-height: 16px }
+.iftar-sofrasi.iftar-phone[data-phase=results]:not(.iftar-results-intro) .street-place.street-name { display: none }
+.iftar-sofrasi.iftar-phone[data-phase=results] .seasonal-results {
+  top: calc(170px + var(--safe-top, 0px));
+  bottom: calc(64px + var(--safe-bottom, 0px));
+  left: 8px;
+  right: 8px;
+  height: auto;
+  min-height: 0;
+  gap: 4px;
+  --result-row-height: 46px;
+  --result-row-gap: 4px;
+  --result-visible-rows: 2;
+  overflow: hidden;
+}
+.iftar-sofrasi.iftar-phone[data-phase=results] .seasonal-results h2 { padding: 4px 8px; font-size: 22px; line-height: 26px }
+.iftar-sofrasi.iftar-phone[data-phase=results] .seasonal-results > p:not(.results-scroll-hint) { padding: 3px 8px; font-size: 12px; line-height: 16px }
+.iftar-sofrasi.iftar-phone[data-phase=results] .seasonal-results ol {
+  flex: 0 1 auto;
+  grid-template-columns: minmax(0, 1fr);
+  grid-auto-rows: var(--result-row-height);
+  gap: var(--result-row-gap);
+  margin: 0;
+  padding: 0;
+}
+.iftar-sofrasi.iftar-phone[data-phase=results] .seasonal-results ol.results-ranking {
+  box-sizing: border-box;
+  flex: 0 0 auto;
+  height: calc(var(--iftar-result-rows) * 50px - 4px);
+  max-height: calc(var(--iftar-result-rows) * 50px - 4px);
+  padding-block: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+.iftar-sofrasi.iftar-phone[data-phase=results] .seasonal-results ol.results-own { flex: 0 0 auto; margin: 0; padding: 0 }
+.iftar-sofrasi.iftar-phone[data-phase=results] .seasonal-results li { padding: 3px 8px; font-size: 12px; line-height: 17px }
+.iftar-sofrasi.iftar-phone[data-phase=results] .seasonal-results li small { font-size: 12px; line-height: 17px; margin-top: 1px }
+.iftar-sofrasi.iftar-phone:not(.has-large-results)[data-phase=results] .seasonal-results {
+  top: min(calc(170px + var(--safe-top, 0px)), calc(100% - var(--safe-bottom, 0px) - var(--iftar-result-rows) * 50px - 212px));
+}
+.iftar-sofrasi.iftar-phone .iftar-score-parts { gap: 8px }
+.iftar-sofrasi.iftar-phone .iftar-score-parts svg { width: 1em; height: 1em }
+.iftar-sofrasi.iftar-phone[data-phase=results] .seasonal-results .results-scroll-hint { margin: 0; font-size: 12px; line-height: 16px }
+.iftar-sofrasi.iftar-phone[data-phase=results] .seasonal-results button {
+  position: static;
+  flex: 0 0 44px;
+  align-self: center;
+  margin-top: auto;
+  transform: none;
+  font-size: 16px;
+  line-height: 20px;
+  padding: 8px 18px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .iftar-sofrasi .world-target { transition: none }
+  .iftar-sofrasi .needs-course { animation: none }
+}

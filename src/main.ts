@@ -16,6 +16,10 @@ const clients = import.meta.glob<GameClient>('../games/*/client.ts', { import: '
 if (!slugs.includes(slug)) throw new Error('Unknown game')
 const game = await clients[`../games/${slug}/client.ts`]()
 const { capacity, gifts, join } = game.meta
+if (game.meta.direct) {
+  const { seasonalShell } = await import('./seasonal-shell.ts')
+  seasonalShell(game, slug, hosted)
+} else {
 const play = hosted && location.pathname === `/${slug}/play`
 const capture = hosted ? !play : location.pathname === `/${slug}` || new URLSearchParams(location.search).has('capture')
 document.title = `${game.meta.brand} · ${game.meta.title}`
@@ -238,3 +242,4 @@ function connect() {
   }
 }
 connect()
+}

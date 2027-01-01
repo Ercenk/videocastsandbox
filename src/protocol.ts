@@ -5,6 +5,7 @@ export type Entry =
 export type Command = Entry | { type: 'fill' | 'reset' }
 export type PlayCommand =
   | { type: 'join'; name: string; text: string }
+  | { type: 'action'; action: Record<string, unknown> }
   | { type: 'comment'; text: string }
   | { type: 'gift'; streakId: string; coins: number }
 
@@ -27,6 +28,7 @@ export interface Snapshot {
 export type Message<S extends Snapshot = Snapshot> = (S & { self?: string | null }) | { type: 'error'; message: string }
 
 export interface GameMeta {
+  direct?: boolean
   title: string
   brand: string
   capacity: number
@@ -35,6 +37,13 @@ export interface GameMeta {
 }
 
 export interface GameRoom<S extends Snapshot = Snapshot> {
+  admission?(name?: string): { open: boolean; phase: string; humans: number; starts: number; next: number; queued: boolean }
+  transfer?(name: string, destination: GameRoom, now: number): void
+  act?(name: string, action: Record<string, unknown>, now: number): boolean
+  connection?(name: string, connected: boolean, now: number): void
+  abort?(): void
+  participant?(name: string): object | undefined
+  observe?(event: 'visits'): void
   readonly size: number
   has(name: string): boolean
   join(name: string, now: number): void
@@ -54,6 +63,12 @@ export interface GameClient<S extends Snapshot = Snapshot> {
   icon: string
   giftIcon(index: number): string
   score(state: S, name: string): number
-  mount(root: HTMLElement): (state: S, initial: boolean) => void
+  mount(root: HTMLElement, controls?: GameControls): (state: S, initial: boolean) => void
   toggleSound?(): Promise<boolean>
+}
+
+export interface GameControls {
+  send(action: Record<string, unknown>): void
+  self(): string | null
+  capture: boolean
 }

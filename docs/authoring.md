@@ -120,6 +120,28 @@ explicit `.ts` imports. Vite bundles browser imports separately. The hosted
 asset server supports the extensions in [server/hosted.ts](../server/hosted.ts);
 do not assume other media types or arbitrary asset subdirectories are served.
 
+### Optional direct-action games
+
+The seasonal games demonstrate `meta.direct: true`, optional
+`GameRoom.act(name, action, now)` and `GameClient.mount(root, controls)`.
+The shared shell supplies sender-bound `controls.send(action)`, `self()` and
+`capture`; do not open a second socket or accept a name inside an action.
+Keep authoritative rule validation in `act`, including integer indices, phase,
+deadlines and one-use limits. The common seasonal room implements private
+participant bindings, reconnect, lobby, round and Deneme lifecycle.
+Its `participant()` returns a server-private stable object, never wire identity.
+The directory also needs `admission(name?)` to expose capacity, phase, current
+and next start deadlines, and queued membership. The common seasonal room
+supplies this and queued-person `transfer()`; keep stable participant bindings
+when adding a custom direct game.
+
+Shared runtime support lives in explicitly allowlisted `server/seasonal.ts`
+and `server/sessions.ts`, with `server/seasonal-socket.ts` shared by local and
+protected hosted transport; `src/seasonal.ts` is copied into the runtime too.
+Per-game packaging still includes only `server.ts` and `shared.ts`. Adding
+another server helper requires updating `.dockerignore` and the Docker
+runtime copy rules as appropriate and checking an actual built-image import.
+
 ## Verify two games
 
 Run focused checks from the root. These exercise the original template with

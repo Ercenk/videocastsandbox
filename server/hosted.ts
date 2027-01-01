@@ -9,6 +9,8 @@ import { games } from './games.ts'
 import { InputError } from './input.ts'
 import { Playtest } from './play.ts'
 import { roomClock } from './scene.ts'
+import { RoomDirectory, roomKey } from './sessions.ts'
+import { seasonalSocket } from './seasonal-socket.ts'
 
 const mime = new Map([
   ['.html', 'text/html; charset=utf-8'], ['.js', 'text/javascript; charset=utf-8'],
@@ -35,7 +37,7 @@ function hostedParty(game: GameDefinition) {
   const clock = roomClock(party.room, state => {
     for (const publish of viewers) publish(state)
   })
-  return { party, viewers, ...clock }
+  return { party, viewers, idleAt: Date.now(), ...clock }
 }
 
 export function createHostedServer(
@@ -56,7 +58,14 @@ export function createHostedServer(
 
   const first = registry.keys().next().value
   if (!first) throw new Error('Register at least one game.')
-  const parties = new Map(Array.from(registry, ([slug, game]) => [`/${slug}`, hostedParty(game)]))
+  const parties = new Map(Array.from(registry).filter(([, game]) => !game.meta.direct).map(([slug, game]) => [`/${slug}`, hostedParty(game)]))
+  const seasonal = new RoomDirectory(registry)
+  function resolveParty(path: string, value: string | null) {
+    const room = roomKey(value)
+    const game = registry.get(path.slice(1))
+    if (!game || room !== '' || game.meta.direct) return
+    return parties.get(path)
+  }
   const issuer = `https://${team}`
   const keys = createRemoteJWKSet(new URL('/cdn-cgi/access/certs', issuer), { [customFetch]: fetchKeys })
   const enabled = env.SUNDOWN_PLAYTEST === 'true'
@@ -85,7 +94,7 @@ export function createHostedServer(
     res.setHeader('X-Content-Type-Options', 'nosniff')
     const url = req.url ?? ''
     const path = url.split('?', 1)[0]
-    const play = enabled && (path === '/play' || (path.endsWith('/play') && parties.has(path.slice(0, -5))))
+    const play = enabled && (path === '/play' || (path.endsWith('/play') && registry.has(path.slice(1, -5))))
     if (!await authorize(req, play)) return res.writeHead(403).end()
     if (req.method !== 'GET' && req.method !== 'HEAD') return res.writeHead(405, { Allow: 'GET, HEAD' }).end()
     if (path === '/' || path === '/play') {
@@ -93,7 +102,7 @@ export function createHostedServer(
       return res.writeHead(302, { Location: target + url.slice(path.length) }).end()
     }
     if (path === '/index.html') return res.writeHead(404).end()
-    const name = parties.has(path) || play ? '/index.html' : path
+    const name = registry.has(path.slice(1)) || play ? '/index.html' : path
     const data = assets.get(name)
     const type = mime.get(extname(name))
     if (!data || !type) return res.writeHead(404).end()
@@ -103,19 +112,36 @@ export function createHostedServer(
 
   const sockets = new WebSocketServer({ noServer: true, maxPayload: 8192 })
   server.once('close', () => {
+    seasonal.stop()
     for (const session of parties.values()) session.stop()
     sockets.close()
   })
   server.on('upgrade', async (req, socket, head) => {
     socket.on('error', () => socket.destroy())
-    const route = /^(\/[^/?]+)\/party\?(play|capture)$/.exec(req.url ?? '')
-    const session = route && parties.get(route[1])
-    const play = enabled && route?.[2] === 'play'
-    const access = await authorize(req, play && !!session)
-    if (!access || (!play && route?.[2] !== 'capture') || req.headers.origin !== `https://${host}`) {
+    const parsed = new URL(req.url ?? '/', 'http://localhost')
+    const route = /^(\/[^/?]+)\/party$/.exec(parsed.pathname)
+    const mode = parsed.searchParams.has('play') ? 'play' : parsed.searchParams.has('capture') ? 'capture' : ''
+    const valid = [...parsed.searchParams.keys()].every(key => ['play', 'capture', 'room'].includes(key))
+      && !(parsed.searchParams.has('play') && parsed.searchParams.has('capture'))
+    const gamePath = route?.[1]
+    // Authorize before allocating a requested private room.
+    const candidate = gamePath && registry.has(gamePath.slice(1)) && valid
+    const play = enabled && mode === 'play'
+    const access = await authorize(req, play && !!candidate)
+    if (!route || !access || (!play && mode !== 'capture') || !valid || req.headers.origin !== `https://${host}`) {
       socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n')
       return
     }
+    if (candidate && registry.get(gamePath!.slice(1))?.meta.direct) {
+      const scope = roomKey(parsed.searchParams.get('room'))
+      if (scope === null) { socket.end('HTTP/1.1 404 Not Found\r\nConnection: close\r\n\r\n'); return }
+      sockets.handleUpgrade(req, socket, head, client => {
+        seasonalSocket(client, seasonal, { slug: gamePath!.slice(1), scope, id: access.id,
+          until: access.until, closeReadOnly: true })
+      })
+      return
+    }
+    const session = candidate ? resolveParty(gamePath!, parsed.searchParams.get('room')) : undefined
     if (!session) {
       socket.end('HTTP/1.1 404 Not Found\r\nConnection: close\r\n\r\n')
       return
@@ -124,6 +150,8 @@ export function createHostedServer(
     const { room } = party
     sockets.handleUpgrade(req, socket, head, client => {
       const { id, until } = access
+      if (id !== null) party.attach(id, Date.now())
+      session.idleAt = 0
       client.on('error', () => client.terminate())
       const expire = () => client.close(1008, 'Access expired')
       const expiry = setTimeout(expire, Math.min(until - Date.now(), 2_147_483_647))
@@ -138,6 +166,8 @@ export function createHostedServer(
       client.on('close', () => {
         clearTimeout(expiry)
         viewers.delete(publish)
+        if (!viewers.size) session.idleAt = Date.now()
+        if (id !== null) { party.detach(id, Date.now()); broadcast(Date.now()) }
       })
       const now = Date.now()
       if (room.expire(now)) broadcast(now)
@@ -151,8 +181,16 @@ export function createHostedServer(
         try {
           if (party.receive(id, binary ? null : data.toString(), at)) broadcast(at)
         } catch (error) {
-          if (!(error instanceof SyntaxError || error instanceof InputError)) throw error
-          send({ type: 'error', message: error instanceof InputError ? error.message : 'Invalid JSON.' })
+          if (!(error instanceof SyntaxError || error instanceof InputError)) {
+            if (!room.abort) throw error
+            console.error('Seasonal action failed; cancelling round.', error)
+            room.abort()
+            broadcast(at)
+            send({ type: 'error', message: 'Tur bir sunucu hatası nedeniyle durduruldu. Destekler iade edildi.' })
+            return
+          }
+          const direct = !!registry.get(gamePath!.slice(1))?.meta.direct
+          send({ type: 'error', message: error instanceof InputError ? error.message : direct ? 'Geçersiz veri.' : 'Invalid JSON.' })
         }
       })
     })
