@@ -10,7 +10,7 @@ permissions:
 
 concurrency:
   group: image-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   verify:
@@ -25,6 +25,7 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci --no-audit --no-fund
+      - run: bash .github/ci/test-promote-latest.sh
       - run: npm test
       - run: npm run build
       - run: npm run build:hosted
@@ -34,6 +35,8 @@ jobs:
   publish:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: verify
+    outputs:
+      digest: ${{ steps.push.outputs.digest }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
@@ -89,3 +92,27 @@ jobs:
           visibility=$(gh api "users/$GITHUB_REPOSITORY_OWNER/packages/container/videocastsandbox" --jq .visibility)
           test -n "$visibility"
           printf '\nPackage visibility: `%s` (unchanged).\n' "$visibility" >> "$GITHUB_STEP_SUMMARY"
+
+  promote:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: publish
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    concurrency:
+      group: image-latest-promotion
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      packages: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      IMAGE: ghcr.io/ercenk/videocastsandbox
+      DIGEST: ${{ needs.publish.outputs.digest }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Authenticate for digest-only promotion
+        run: printf '%s' "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+      - name: Promote the green immutable image only while it is main's tip
+        run: bash .github/ci/promote-latest.sh "$IMAGE" "$GITHUB_SHA" "$DIGEST"
