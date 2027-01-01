@@ -4,6 +4,7 @@
 !tsconfig.json
 !vite.config.ts
 !index.html
+!home.html
 !src/**
 !games/**
 !server/games.ts
@@ -14,4 +15,5 @@
 !server/seasonal.ts
 !server/seasonal-socket.ts
 !server/sessions.ts
+!server/records.ts
 **/.env*

@@ -53,6 +53,7 @@ const origin = `https://${env.SUNDOWN_HOSTNAME}`
 const issuer = `https://${env.SUNDOWN_ACCESS_TEAM_DOMAIN}`
 const assets = new Map([
   ['/index.html', Buffer.from('scene')],
+  ['/home.html', Buffer.from('home')],
   ['/assets/scene.js', Buffer.from('draw()')],
 ])
 const keys = await generateKeyPair('RS256')
@@ -166,6 +167,21 @@ test('hosted startup requires a single hostname, Cloudflare team domain, AUD and
   assert.throws(() => createHostedServer(env, new Map()))
 })
 
+test('availability shares Access host, signature and expiry gates and exposes only quota counts', async t => {
+  const { http } = await serve(t, 'true', undefined, new Map<string, GameDefinition>([['iftar-sofrasi', iftar], ['pool', pool]]))
+  for (const token of [undefined, 'malformed', await sign({ exp: 1 })]) {
+    assert.equal((await http('/availability', token)).status, 403)
+  }
+  const token = await sign()
+  assert.equal((await http('/availability', token, 'GET', 'wrong.example.test')).status, 403)
+  const response = await http('/availability', token)
+  assert.equal(response.status, 200)
+  assert.deepEqual(JSON.parse(response.body), { games: [
+    { slug: 'iftar-sofrasi', quota: 60, taken: 0 }, { slug: 'pool', quota: 80, taken: 0 },
+  ] })
+  assert.equal((await http('/availability', token, 'POST')).status, 405)
+})
+
 test('Access signature, expiry, issuer and audience are mandatory on HTTP and WS', async t => {
   const { http, ws } = await serve(t)
   const untrusted = await generateKeyPair('RS256')
@@ -189,10 +205,17 @@ test('unavailable verification keys fail closed on both protocols', async t => {
   await assert.rejects(once(ws(token), 'open'), /403/)
 })
 
-test('authenticated legacy links redirect with the entire query string', async t => {
+test('home stays protected and legacy play redirects with the entire query string', async t => {
   const { http } = await serve(t, 'true')
   const token = await sign(alice)
-  for (const [from, to] of [['/', '/pool'], ['/play', '/pool/play']]) {
+  for (const query of ['', '?capture&tag=sun%20set&tag=a?b']) {
+    assert.equal((await http('/' + query)).status, 403)
+    assert.deepEqual(await http('/' + query, token), { status: 200, body: 'home' })
+    assert.equal((await http('/' + query, token, 'HEAD')).body, '')
+  }
+  assert.equal((await http('/', token, 'POST')).status, 405)
+  assert.equal((await http('/home.html', token)).status, 404)
+  for (const [from, to] of [['/play', '/pool/play']]) {
     for (const query of ['', '?capture&tag=sun%20set&tag=a?b']) {
       assert.equal((await http(from + query)).status, 403)
       assert.deepEqual(await http(from + query, token), { status: 302, location: to + query, body: '' })
@@ -206,8 +229,9 @@ test('hosted routes and redirects follow the injected registry after Access veri
   const { http, ws } = await serve(t, 'true', undefined, registry)
   const token = await sign(alice)
   const query = '?tag=a%20b&tag=c?d'
+  assert.deepEqual(await http('/' + query, token), { status: 200, body: 'home' })
   for (const suffix of ['', '/play']) {
-    assert.equal((await http((suffix || '/') + query, token)).location, '/starter' + suffix + query)
+    if (suffix) assert.equal((await http(suffix + query, token)).location, '/starter' + suffix + query)
     for (const slug of registry.keys()) assert.equal((await http(`/${slug}${suffix}`, token)).status, 200)
     assert.equal((await http('/missing' + suffix)).status, 403)
     assert.equal((await http('/missing' + suffix, token)).status, 404)

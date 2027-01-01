@@ -22,8 +22,9 @@ as success; it is not a second checklist.
 Pool remains the first registered game. Three Turkish seasonal games are being
 implemented for local and Access-protected private rehearsal under
 [REQ-12](#req-12)–[REQ-15](#req-15). Gifts and coins are simulated. There is no
-TikTok connection, payment flow, public broadcast, game picker or durable
+TikTok connection, payment flow, public broadcast or durable
 session store. One process serves all rooms; **a restart clears every room**.
+The approved local-only [game home page](#req-25) remains behind Access.
 The local studio is never an internet-facing controller.
 
 ## Delivered in the repository
@@ -71,8 +72,9 @@ rebuilds and waits for health. Publication does not deploy automatically.
 `/pool/play` fills a portrait phone or centers one 9:16 game on desktop.
 Overlay chat, the composer and four-gift sheet never require a side panel.
 `/pool` stays clean. Hosted sockets use `/pool/party` with distinct modes.
-Authenticated `/` and `/play` links redirect to the first registered game
-with their queries preserved.
+Originally, authenticated `/` and `/play` links redirected to the first registered
+game with their queries preserved. [REQ-25](#req-25) supersedes only the root
+redirect with a protected home page; `/play` still redirects with its query.
 
 ### REQ-05
 
@@ -225,6 +227,12 @@ neighbours use different opening routes and deterministic, mixed-quality
 7–13-visit plans; the human timing/scoring formulas remain unchanged.
 Show the two greeting steps and a four-second readiness ring, then point to the
 sweet tray to finish the visit. Closed homes explain when they open.
+Every elder has exactly two connected arms and offers the anatomical right
+hand, on screen left when facing the player: bent elbow, fitted sleeve, palm
+down and fingers together. The player's greeting hand is also right-handed.
+Keep greeting targets stable, tea/tray/ring clear and the heart beside the
+cardigan with a 44px target. Clear the walking message on arrival. Apply the
+same pose in practice, capture and home artwork without changing timing or scores.
 
 ### REQ-14
 
@@ -393,7 +401,8 @@ Choose deterministic bot skill at round start from recent human results in that
 room, within the existing human-reachable ranges, and visibly name the level.
 Keep that level and each plan fixed for the entire round; newcomers receive a
 beatable field. In-memory, unnamed room performance samples are used only for
-this adaptation, not a personal leaderboard. Demonstrate a legal skilled human
+this adaptation, not an identity-backed leaderboard. REQ-23 separately adds
+disclosed, opt-out lists of unverified chosen names. Demonstrate a legal skilled human
 win at every level; do not present scripted wins as measured human fairness.
 All REQ-12 phone sizes, single-message guidance, Turkish text, accessibility,
 reduced motion, Access protection and Pool isolation remain required.
@@ -401,3 +410,127 @@ Use the latest three unnamed active-human room-performance samples. Select
 Acemi, Orta or Usta once at start; a first-time participant forces Acemi.
 Idle-only rounds add no sample, and empty-room reuse discards the history.
 Show the label only when computer opponents are actually present.
+
+### REQ-22
+
+**Pool portrait play layout only** · [#14](https://github.com/Ercenk/videocastsandbox/issues/14).
+Make `/pool/play` fill the visible width and dynamic height at all nine REQ-12
+phone sizes. Keep composer, gifts, names and wall usable with safe areas and
+keyboard height. Preserve Pool rules, gifts, desktop frame, studio and the
+1080x1920 capture. Verify capture geometry/output against the released baseline.
+This is a locally authorized follow-up, not part of the January 1 release.
+
+### REQ-23
+
+**Disclosed daily and weekly seasonal top lists** · [#14](https://github.com/Ercenk/videocastsandbox/issues/14)
+· Depends on REQ-12's authoritative completed rounds.
+Before first listing, plainly show that the chosen name and score appear in daily
+and weekly lists, with an equally visible one-tap "Listede gösterme" beside it.
+Listing defaults on after the notice; remember the choice on the device.
+Returning remembered names must see the notice once too. The January 1 decision
+supersedes the earlier unchecked opt-in design. Allow changing the choice from
+the list screen without affecting play. Off removes only exact entries safely
+tied to the connected participant using transient ownership proof; do not infer
+ownership from an unverified name. Explain unmatched older entries honestly.
+No new identifier is stored. Reject offensive names before they can be listed.
+
+Store only game, chosen name, the actual comparator's score/time fields, whether
+scoring support was used and finish time. No bots, aborted/unfinished rounds,
+emails, Access subjects or their hashes, IPs or device IDs. Keep one best per
+name/category/day and derive one best per name/category/week. Days reset at
+midnight Türkiye time; weeks start Monday. Delete expired weekly entries,
+including while no rooms are active. Separate boosted and unboosted standings.
+
+Use a bounded atomic JSON file, at most 1 MiB / 5,000 rows, in one dedicated
+volume writable by the runtime user while the container remains read-only.
+Missing, corrupt, full or unwritable storage keeps games working and explicitly
+marks lists unavailable; never silently recreate or wipe it. Document operator
+initialization, private backup, image rollback and name removal. No replicas.
+Show actual top-three characters on crowned podiums in each game's illustrated
+world, score-unit icons, compact remaining rows and a fully pinned own row.
+Keep the next person to beat, factual gap and reset time clear at all phone sizes.
+Empty lists invite the first completed record,
+never invented rivals. This supersedes REQ-20's device-only scope solely for
+disclosed top-list results; device bests/series remain device-local.
+Implementation and verification are local-only. Publication/deployment waits for
+the user's actual-phone feedback and a separate go-ahead.
+
+### REQ-24
+
+**Winner-focused seasonal results** · [#14](https://github.com/Ercenk/videocastsandbox/issues/14)
+· Depends on REQ-19 and REQ-20.
+Let the podium, family welcome and street banquet be the emotional focus.
+Use one compact visual best/goal/series line, own result and one factual tip.
+Show the full table only after a tap, with a clear return to the scene.
+Preserve every İftar component (Yemek, Takım, Konuk, Sevilen yemek) and every
+Sıla component (Hediye, Dilek, Varış), including accessible names and Turkish
+diacritics. Keep computer names distinguishable at 320px. Full tables retain
+whole scroll rows and pinned own results when necessary. REQ-12's phone sizes,
+reduced motion and accessibility still apply.
+Keep one records entry point. Group Deneme, private-room creation and invitation
+behind one secondary control; Hemen başla and Ara ver remain equally prominent
+and easy to tap.
+
+### REQ-25
+
+**Protected illustrated game home** · [#15](https://github.com/Ercenk/videocastsandbox/issues/15)
+· Depends on REQ-04, REQ-05 and REQ-12.
+After Access, `/` lists every registered game using its own metadata and original
+pre-rendered artwork. Show the three Turkish seasonal games before Pool without
+changing registry order. Each illustrated card has its logo, a brief goal and
+honest round length, and opens that game's `/play` page. Label Pool as an
+English-language party room without a timed race. No invented player counts.
+Use lightweight stills rather than four running WebGL scenes; keep the initial
+home payload below 400 kB with sharp 2x original gameplay stills. This supersedes
+the initial soft-still 250 kB budget; preserve fast loading without four WebGL scenes.
+The page may scroll vertically, but never horizontally.
+Support all nine REQ-12 phone sizes, tablet and desktop, safe areas, 44px targets,
+readable contrast, keyboard focus, screen-reader names and reduced motion.
+Provide small home controls on seasonal join/lobby/results screens, never during
+a round or in capture; Pool gets a play-bar control without covering its composer.
+Preserve `/play` queries, scoped game/private-room/capture links, loopback-only
+studio and unknown-path 404. This supersedes only REQ-04's root redirect.
+The record podiums also need readable emphasis colours, clear crowns and centred
+name plates; validate contrast for all visible text across phases.
+The user lifted the phone/quiet-room timing hold for this early beta. This batch
+still needs review, explicit commit/push authorization and green CI; the user,
+not an agent, performs the operator release. Existing records must be retained.
+
+### REQ-26
+
+**Verified immutable CI images, no automatic deployment** · [#16](https://github.com/Ercenk/videocastsandbox/issues/16)
+· Depends on REQ-03 and REQ-05.
+Pull requests and main pushes run dependency installation, tests and both builds.
+Only green main pushes publish the same smoke-tested linux/amd64 image to GHCR,
+under a full-commit tag with a digest, source/revision labels and automatic
+provenance. Test node, read-only root, 256 MB / 1 CPU, 204 health, unsigned
+HTTP/socket denials for every registered game, absent studio and exact runtime
+source hashes. Keep default read-only permissions, publish-only package write,
+full-SHA action pins and concurrency. Never expose production configuration or
+contact the deployment host/controller. Edge and real-phone suites remain local.
+The CI-only revision is separate from the uncommitted application batch; image
+publication is not rollout permission. Digest-selected release/rollback and
+idempotent record-volume initialization remain deliberate approved operator steps.
+
+### REQ-27
+
+**Per-game quotas and honest available places** · [#17](https://github.com/Ercenk/videocastsandbox/issues/17)
+· Depends on REQ-21, REQ-23 and REQ-25.
+Set a validated maximum of real people across all shared/private rooms in one
+editable table: Bayram 60, İftar 60, Sıla 60, Pool 80. Room sizes stay
+12/12/20/80. Count one identity per game across tabs, waiting, playing, watching
+and break; preserve the existing 30-second reconnect reservation. Pool seats
+remain reserved until restart. Bots/captures never count. Admission is atomic;
+current holders survive reconnect/rematch/moves. Retain a bounded room safety
+cap large enough for staggered one-human rooms, rather than allowing one game
+to starve another's quota. Measure the complete local image with all quotas
+at once under 256 MB / 1 CPU, including nearly-empty-room stress; report
+insufficient capacity, never quietly lower the numbers.
+Protected `/availability` returns only game/quota/taken. Home and join show
+free places with a meter, `Dolu` at zero, and no guessed count on failure.
+Poll every few seconds, pause hidden tabs, and allow a full game to open:
+after a refused join, retry when space opens without a page reload. Retain
+Turkish text, nine phone sizes, isolation and existing Access protections.
+The current quotas permit a bounded 183-room directory plus Pool's singleton
+(184 total), with per-game allocation safeguards. This supersedes the old
+shared 96-room cap, which could starve a game through nearly-empty private rooms.

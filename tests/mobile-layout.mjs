@@ -188,7 +188,7 @@ export async function assertMobileLayout(page, { slug, phase, safeArea = false }
     }
     const results = document.querySelector('.seasonal-results')
     if (rendered(results)) {
-      const rows = [...results.querySelectorAll('li')]
+      const rows = [...results.querySelectorAll('li')].filter(rendered)
       const own = rows.find(row => row.classList.contains('is-self'))
       if (!own || !inside(rect(own), clippedRect(own))) issues.push(`own result row is not fully visible${own ? ` ${box(own)} clip=${JSON.stringify(clippedRect(own))}` : ''}`)
       for (const row of rows) {
@@ -215,14 +215,90 @@ export async function assertMobileLayout(page, { slug, phase, safeArea = false }
     return [...new Set(issues)]
   }, { slug, phase, safeArea })
   assert.deepEqual(issues, [], `${slug} ${phase} ${page.viewportSize().width}x${page.viewportSize().height} geometry:\n${issues.join('\n')}`)
+  await assertTextContrast(page, `${slug} ${phase}`)
+}
+
+export async function assertTextContrast(page, phase) {
+  const issues = await page.evaluate(() => {
+    const issues = []
+    let checked = 0
+    const colour = value => {
+      const values = value.match(/[\d.]+/g)?.map(Number)
+      return values?.length >= 3 ? [...values.slice(0, 3), values[3] ?? 1] : null
+    }
+    const blend = (front, back) => front.slice(0, 3).map((value, i) => value * front[3] + back[i] * (1 - front[3]))
+    const luminance = rgb => rgb.map(value => {
+      const v = value / 255
+      return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4
+    }).reduce((sum, value, i) => sum + value * [.2126, .7152, .0722][i], 0)
+    const contrast = (a, b) => {
+      const x = luminance(a), y = luminance(b)
+      return (Math.max(x, y) + .05) / (Math.min(x, y) + .05)
+    }
+    const visible = node => {
+      const r = node.getBoundingClientRect()
+      if (r.width <= 1 || r.height <= 1 || r.bottom <= 0 || r.top >= innerHeight || r.right <= 0 || r.left >= innerWidth) return false
+      for (let p = node; p; p = p.parentElement) {
+        const s = getComputedStyle(p)
+        if (s.visibility === 'hidden' || s.display === 'none' || Number(s.opacity) === 0 || p.hidden) return false
+        if (p !== node && p !== document.body && p !== document.documentElement && /hidden|clip|auto|scroll/.test(s.overflow)) {
+          const clip = p.getBoundingClientRect()
+          if (r.bottom <= clip.top || r.top >= clip.bottom || r.right <= clip.left || r.left >= clip.right) return false
+        }
+      }
+      return true
+    }
+    const backgrounds = node => {
+      const ancestors = []
+      for (let p = node; p; p = p.parentElement) ancestors.unshift(p)
+      let values = [[0, 0, 0], [255, 255, 255]]
+      for (const p of ancestors) {
+        const style = getComputedStyle(p)
+        const gradient = style.backgroundImage.includes('gradient(')
+          ? [...style.backgroundImage.matchAll(/rgba?\([^)]*\)/g)].map(match => colour(match[0])).filter(Boolean) : []
+        const layers = gradient.length ? gradient : [colour(style.backgroundColor)].filter(Boolean)
+        if (!layers.length) continue
+        values = [...new Map(values.flatMap(back => layers.map(front => blend(front, back)))
+          .map(rgb => [rgb.map(Math.round).join(','), rgb])).values()]
+      }
+      return values
+    }
+    const check = (node, text, placeholder = false) => {
+      if (!visible(node) || node.closest('script,style')) return
+      const style = getComputedStyle(node)
+      const svg = node.closest('svg'), stroke = svg && colour(style.stroke)
+      const foreground = colour(placeholder ? getComputedStyle(node, '::placeholder').color : svg ? style.fill : style.color)
+      if (!foreground) return
+      checked++
+      const backs = stroke && parseFloat(style.strokeWidth) >= 1 ? [stroke] : backgrounds(node)
+      const minimum = Math.min(...backs.map(back => contrast(blend(foreground, back), back)))
+      const size = parseFloat(style.fontSize), bold = Number(style.fontWeight) >= 700
+      const needed = size >= 24 || bold && size >= 18.66 ? 3 : 4.5
+      if (minimum + .01 < needed) issues.push(`${node.tagName}.${node.className?.baseVal ?? node.className} "${text.trim().slice(0, 65)}": ${minimum.toFixed(2)}:1, needs ${needed}:1`)
+    }
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
+    while (walker.nextNode()) {
+      const text = walker.currentNode
+      if (text.textContent.trim()) check(text.parentElement, text.textContent)
+    }
+    for (const field of document.querySelectorAll('input,textarea,select')) {
+      check(field, field.value || field.placeholder || '', !field.value && !!field.placeholder)
+    }
+    return { issues: [...new Set(issues)], checked }
+  })
+  assert.ok(issues.checked > 0, `${phase}: contrast checked visible text, not an empty scan`)
+  assert.deepEqual(issues.issues, [], `${phase} visible text contrast:\n${issues.issues.join('\n')}`)
 }
 
 export async function portraitCheckpoint(page, options) {
   if (process.env.PORTRAIT_MATRIX !== '1') return
   const original = page.viewportSize()
   const failures = []
+  const requested = process.env.PORTRAIT_SIZES?.split(',')
+  const sizes = requested ? portraitViewports.filter(({ width, height }) => requested.includes(`${width}x${height}`)) : portraitViewports
+  if (requested) assert.equal(sizes.length, new Set(requested).size, 'PORTRAIT_SIZES must name supported portrait sizes')
   try {
-    for (const viewport of portraitViewports) {
+    for (const viewport of sizes) {
       await page.setViewportSize(viewport)
       await settle(page)
       const size = `${viewport.width}x${viewport.height}`
@@ -287,6 +363,8 @@ export async function syntheticTextCheckpoints(page, options) {
       for (const slug of ['bayram-ziyareti', 'sila-yolu', 'iftar-sofrasi']) {
         localStorage.setItem(`practice-v1:${slug}`, 'complete')
         localStorage.setItem(`guided-round-v1:${slug}`, 'complete')
+        localStorage.setItem(`listing-notice-v1:${slug}`, 'seen')
+        localStorage.setItem(`listing-choice-v1:${slug}`, 'on')
       }
       window.presentationSnapshot = state
       window.fixtureCommands = []

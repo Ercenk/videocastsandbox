@@ -7,7 +7,7 @@ import { slugs } from '../games/registry.ts'
 test('every transitive hosted runtime import is included by the image allowlist and runtime copies', () => {
   const root = resolve('.')
   const allowed = new Set(readFileSync('.dockerignore', 'utf8').split(/\r?\n/).filter(line => line.startsWith('!server/')).map(line => line.slice(1)))
-  for (const file of ['games/registry.ts', 'src/protocol.ts', 'src/seasonal.ts']) allowed.add(file)
+  for (const file of ['games/registry.ts', 'src/protocol.ts', 'src/seasonal.ts', 'src/seasonal-records.ts']) allowed.add(file)
   for (const slug of slugs) for (const file of ['server.ts', 'shared.ts']) allowed.add(`games/${slug}/${file}`)
   const pending = ['server/hosted.ts', 'games/registry.ts', ...slugs.map(slug => `games/${slug}/server.ts`)]
   const visited = new Set<string>()

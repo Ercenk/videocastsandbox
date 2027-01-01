@@ -121,17 +121,18 @@ test('idle scoped rooms are reclaimed after reconnect grace instead of exhaustin
   assert.ok(addr && typeof addr !== 'string')
   const host = `127.0.0.1:${addr.port}`
   t.after(() => server.close())
+  let now = Date.now()
+  t.mock.method(Date, 'now', () => now)
   for (let n = 0; n < 96; n++) {
     const key = n.toString(16).padStart(16, '0')
-    const socket = new WebSocket(`ws://${host}/iftar/party?capture&room=${key}`, { origin: `http://${host}` })
+    const socket = new WebSocket(`ws://${host}/iftar/party?play&session=${randomUUID()}&room=${key}`, { origin: `http://${host}` })
     await once(socket, 'message')
     const closed = once(socket, 'close')
     socket.close()
     await closed
+    now += 30_001
   }
-  const old = Date.now()
-  t.mock.method(Date, 'now', () => old + 30_001)
-  const fresh = new WebSocket(`ws://${host}/iftar/party?capture&room=ffffffffffffffff`, { origin: `http://${host}` })
+  const fresh = new WebSocket(`ws://${host}/iftar/party?play&session=${randomUUID()}&room=ffffffffffffffff`, { origin: `http://${host}` })
   t.after(() => fresh.terminate())
   const [message] = await once(fresh, 'message')
   assert.equal(JSON.parse(message.toString()).type, 'state')

@@ -110,7 +110,44 @@ messages, contacts or location collection. Minimal first-party counters live
 in room memory; share counters mean an initiated action, not confirmed delivery.
 See [approved game requirements and boundaries](docs/PRD.md#req-12).
 
+The next locally authorized follow-up adds disclosed daily/weekly seasonal records
+and winner-focused results ([#14](https://github.com/Ercenk/videocastsandbox/issues/14)).
+To rehearse record persistence, initialize a JSON file outside the repository
+with `node server/records.ts init <absolute-file>` and set `SUNDOWN_RECORDS_FILE`
+to that file before starting the local preview. Missing or invalid storage
+leaves games playable and marks the list unavailable. Listing defaults on only
+after the visible notice, with one-tap off and a remembered device choice.
+Only finished, currently listed human scores are saved. The list screen can
+withdraw exactly proven entries from the connected participant; unverified older
+entries may remain, and the interface says so. See
+[volume operations](HOSTING.md#seasonal-record-volume--next-local-only-version)
+before any separately approved deployment.
+
 ## Checks
+
+The next local-only version serves the illustrated selector at
+`http://127.0.0.1:5173/`. Every card opens its registered game's play page.
+The hosted selector retains Access protection; `/play` keeps its Pool redirect
+and query. Adding a game also supplies `home.ts` metadata and original artwork
+in its own folder. No live WebGL scenes run on the selector.
+Publication still needs review and an explicit commit/push go-ahead. The user
+will perform the operator release; the beta timing hold has been lifted.
+Run `node tests/home-browser.mjs` after both builds for the phone/desktop,
+link, live available-place meters and sub-400 kB sharp-art payload check.
+While iterating, check affected flows at 320×568, 390×844 and 430×932; run all
+nine sizes and full suites once per release, not after every fix. Set
+`PORTRAIT_MATRIX=1` for the full home/availability matrix. Real-time full rounds
+are needed only when timing or rules change.
+
+Quotas are 60 for each seasonal game and 80 for Pool, across shared/private
+rooms. Connected tabs share one place per signed-in person per game. Waiting,
+watching and breaks retain it; disconnects reserve it for 30 seconds. Pool's
+reservations remain until restart. Home and join meters update every five
+seconds, pause when hidden and hide on unavailable counts. Full games stay
+open and retry refused joins when a place opens, without reloading.
+For the pending user-operated upgrade and volume-preserving rollback, follow
+[the guarded manual steps](HOSTING.md#update-an-existing-checkout), only after
+review, publication and green CI.
 
 Run from the repository root. The disposable browser scripts below use **built**
 output, not the running dev server. Rebuild after changes. They require installed Edge

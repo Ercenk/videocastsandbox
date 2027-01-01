@@ -6,6 +6,9 @@ import { icon } from './seasonal-world.ts'
 import { seasonalCoach } from './seasonal-coach.ts'
 import { seasonalEnding } from './seasonal-ending-client.ts'
 import { createProgress, type PersonalMark, type ProgressResult } from './seasonal-progress.ts'
+import { seasonalRecords } from './seasonal-records-client.ts'
+import { DEFAULT_LISTING } from './seasonal-records.ts'
+import { placeIndicator, showAvailablePlaces, watchAvailability } from './availability-client.ts'
 import './seasonal.css'
 
 export function seasonalShell(game: GameClient, slug: string, hosted: boolean) {
@@ -16,6 +19,13 @@ export function seasonalShell(game: GameClient, slug: string, hosted: boolean) {
   const capture = location.pathname === `/${slug}`
   const room = /^[a-f0-9]{16}$/.test(query.get('room') ?? '') ? query.get('room')! : ''
   const storageKey = `rehearsal:${slug}:${room}`
+  const listingKey = `listing-choice-v1:${slug}`, noticeKey = `listing-notice-v1:${slug}`
+  function readListingChoice() {
+    const value = localStorage.getItem(listingKey)
+    return value === 'off' ? false : value === 'on' ? true : DEFAULT_LISTING
+  }
+  let listingChoice = readListingChoice()
+  let noticeSeen = localStorage.getItem(noticeKey) === 'seen', pendingListing = false
   let id = localStorage.getItem(storageKey)
   if (!id) { id = crypto.randomUUID(); localStorage.setItem(storageKey, id) }
   const root = document.querySelector<HTMLElement>('#scene')!
@@ -57,6 +67,11 @@ export function seasonalShell(game: GameClient, slug: string, hosted: boolean) {
   app.addEventListener('focusin', resizePhone)
   app.addEventListener('focusout', () => requestAnimationFrame(resizePhone))
   resizePhone()
+  const listed = seasonalRecords(app, { choice: () => listingChoice, change: changeListing })
+  const home = el('a', '', 'game-home')
+  home.href = '/'; home.setAttribute('aria-label', 'Oyunlara dön'); home.hidden = true
+  home.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 11 9-8 9 8M5 10v11h14V10M9 21v-8h6v8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+  app.append(home)
   const header = el('header')
   const brand = el('div')
   brand.className = 'scene-brand'
@@ -118,7 +133,50 @@ export function seasonalShell(game: GameClient, slug: string, hosted: boolean) {
   family.value = 'komşular'
   familyLabel.append(family); familyLabel.hidden = slug !== 'sila-yolu'
   const enter = el('button', game.meta.join.button, 'primary-action'); enter.type = 'submit'
-  join.append(nameLabel, cityLabel, familyLabel, enter)
+  function changeListing(enabled: boolean) {
+    listingChoice = enabled
+    localStorage.setItem(listingKey, enabled ? 'on' : 'off')
+    updateDisclosure()
+    if (self) sendAction({ kind: 'listing', enabled })
+  }
+  const disclosure = el('p', '', 'listing-disclosure')
+  const listingOff = button('', () => changeListing(!listingChoice), 'listing-toggle')
+  const listChoice = el('div', '', 'listing-choice')
+  listChoice.append(disclosure, listingOff)
+  const returningNotice = el('section', '', 'seasonal-listing-notice')
+  returningNotice.setAttribute('role', 'dialog'); returningNotice.setAttribute('aria-label', 'Rekor listesi bilgisi')
+  const returnDisclosure = el('p', '', 'listing-disclosure')
+  const returnOff = button('', () => changeListing(!listingChoice), 'listing-toggle')
+  const acceptNotice = button('Tamam, oyuna dön', () => {
+    noticeSeen = true; localStorage.setItem(noticeKey, 'seen')
+    localStorage.setItem(listingKey, listingChoice ? 'on' : 'off')
+    returningNotice.hidden = true; app.classList.remove('has-listing-notice')
+    if (self && (latest?.phase === 'waiting' || latest?.phase === 'results' || !listingChoice)) sendAction({ kind: 'listing', enabled: listingChoice })
+    else pendingListing = true
+  })
+  returningNotice.append(returnDisclosure, returnOff, acceptNotice)
+  returningNotice.hidden = true
+  function updateDisclosure() {
+    const text = listingChoice ? 'Adın ve puanın günlük ve haftalık listelerde görünecek.'
+      : 'Yeni puanın listelenmez. Eşleştirilemeyen eski kayıtlar kalabilir.'
+    setText(disclosure, text); setText(returnDisclosure, text)
+    setText(listingOff, listingChoice ? 'Listede gösterme' : 'Listede göster')
+    setText(returnOff, listingChoice ? 'Listede gösterme' : 'Listede göster')
+  }
+  updateDisclosure()
+  window.addEventListener('storage', event => {
+    if (event.key !== null && event.key !== listingKey && event.key !== noticeKey) return
+    listingChoice = readListingChoice(); noticeSeen = localStorage.getItem(noticeKey) === 'seen'
+    updateDisclosure()
+    if (self) {
+      if (!noticeSeen || !listingChoice) sendAction({ kind: 'listing', enabled: false })
+      else if (latest?.phase === 'waiting' || latest?.phase === 'results') sendAction({ kind: 'listing', enabled: true })
+      else pendingListing = true
+    }
+    if (latest) present({ ...latest, now: Date.now() + serverOffset }, false)
+  })
+  const places = placeIndicator(true)
+  join.append(places, nameLabel, cityLabel, familyLabel, listChoice, enter)
   const boundary = el('p', hosted ? 'Bu oyun davetli özel denemedir. Paylaştığın kişiler de erişim onayı almalıdır.' : 'Yerel prova · Bu bağlantı yalnızca bu bilgisayarda çalışır.', 'boundary')
   const settings = el('section', '', 'seasonal-settings')
   settings.append(el('h2', 'Küçük bir destek'))
@@ -143,6 +201,11 @@ export function seasonalShell(game: GameClient, slug: string, hosted: boolean) {
     b.title = effect; b.append(el('small', effect)); b.dataset.item = item; boostButtons.append(b)
   }
   settings.append(boostButtons)
+  let settingsWithdrawal = false
+  const withdrawalStatus = el('p', '', 'listing-disclosure')
+  withdrawalStatus.setAttribute('role', 'status')
+  const stopListing = button('Sonraki sonuçlarımı listeleme', () => { settingsWithdrawal = true; changeListing(false) })
+  settings.append(stopListing, withdrawalStatus)
   const stage = el('section', '', 'seasonal-stage')
   stage.setAttribute('aria-label', game.meta.title)
   const neighbours = el('div', '', 'seasonal-neighbours')
@@ -156,7 +219,21 @@ export function seasonalShell(game: GameClient, slug: string, hosted: boolean) {
   const ownRanking = el('ol', '', 'results-own')
   ownRanking.setAttribute('aria-label', 'Senin sıran ve puanların')
   scrollHint.hidden = ownRanking.hidden = true
-  const detail = el('p')
+  const tableActions = el('div', '', 'results-view-actions')
+  tableActions.hidden = capture
+  let tableOpen = false
+  const tableToggle = button('Puanları gör', () => {
+    tableOpen = !tableOpen
+    app.classList.toggle('results-table-open', tableOpen)
+    tableToggle.setAttribute('aria-expanded', String(tableOpen))
+    tableToggle.textContent = tableOpen ? 'Sahneye dön' : 'Puanları gör'
+    ranking.hidden = !tableOpen
+    if (latest) present({ ...latest, now: Date.now() + serverOffset }, false)
+  })
+  tableToggle.setAttribute('aria-expanded', 'false')
+  const listToggle = button('Rekorlar', () => listed.open(listToggle))
+  tableActions.append(tableToggle, listToggle)
+  const detail = el('p', '', 'results-detail')
   const followup = el('div', '', 'round-followup')
   const next = el('p', '', 'round-next')
   next.setAttribute('role', 'timer')
@@ -169,7 +246,7 @@ export function seasonalShell(game: GameClient, slug: string, hosted: boolean) {
   const pause = button('Ara ver', () => sendAction({ kind: 'pause' }))
   readyActions.append(again, pause)
   followup.append(next, readyActions)
-  results.append(resultsTitle, detail, ranking, scrollHint, ownRanking, followup)
+  results.append(resultsTitle, detail, ownRanking, ranking, scrollHint, tableActions, followup)
   const ending = seasonalEnding(app, results, resultsTitle, detail, capture)
   const progressCopy = el('p', '', 'round-progress')
   const recordCopy = el('span'), goalCopy = el('span'), seriesCopy = el('span')
@@ -202,6 +279,7 @@ export function seasonalShell(game: GameClient, slug: string, hosted: boolean) {
   let socket: WebSocket
   let retry = 1000
   let pendingProfile = false
+  let awaitingPlace = false
   let returnRecorded = false
   let serverOffset = 0
   function updateClock(state: SeasonalState) {
@@ -314,14 +392,32 @@ export function seasonalShell(game: GameClient, slug: string, hosted: boolean) {
   sharing.append(message, challenge, copy, whatsapp, save, challengeScope, shareStatus)
   const dock = el('nav', '', 'scene-dock')
   dock.setAttribute('aria-label', 'Oyun seçenekleri')
-  const boosts = button('Deneme', () => { settingsOpen = !settingsOpen; settings.hidden = !settingsOpen })
+  const secondary = el('section', '', 'seasonal-options')
+  secondary.setAttribute('role', 'dialog'); secondary.setAttribute('aria-label', 'Diğer seçenekler')
+  secondary.hidden = true
+  let secondaryOpener: HTMLElement | undefined
+  function closeSecondary() { secondary.hidden = true; app.classList.remove('has-options'); secondaryOpener?.focus() }
+  const closeOptions = button('Kapat', closeSecondary, 'modal-close')
+  closeOptions.setAttribute('aria-label', 'Diğer seçenekleri kapat')
+  const openOptions = (target: HTMLElement) => {
+    secondaryOpener = target; secondary.hidden = false; app.classList.add('has-options'); closeOptions.focus()
+  }
+  const more = button('Diğer', () => openOptions(more))
+  const resultsMore = button('Diğer', () => openOptions(resultsMore))
+  secondary.append(el('h2', 'Diğer seçenekler'), closeOptions)
+  const boosts = button('Deneme', () => { closeSecondary(); settingsOpen = !settingsOpen; settings.hidden = !settingsOpen })
   boosts.insertAdjacentHTML('afterbegin', icon('gift'))
-  const share = button('Davet et', () => { shareOpen = !shareOpen; sharing.hidden = !shareOpen })
+  const share = button('Davet et', () => { closeSecondary(); shareOpen = !shareOpen; sharing.hidden = !shareOpen })
   share.insertAdjacentHTML('afterbegin', icon('share'))
   invite.insertAdjacentHTML('afterbegin', icon('people'))
-  dock.append(invite, boosts, share)
+  const recordsButton = button('Rekorlar', () => listed.open(recordsButton))
+  recordsButton.insertAdjacentHTML('afterbegin', icon('flag'))
+  secondary.append(invite, boosts, share)
+  dock.append(more, recordsButton)
+  tableActions.append(resultsMore)
   join.append(boundary)
-  app.append(stage, header, hero, greeting, error, join, settings, neighbours, results, watching, sharing, dock)
+  join.prepend(error)
+  app.append(stage, header, hero, greeting, join, settings, neighbours, results, watching, sharing, dock, secondary, returningNotice)
   settings.hidden = sharing.hidden = results.hidden = true
   app.addEventListener('world-error', () => { enter.disabled = true })
   let coach: ReturnType<typeof seasonalCoach> | undefined
@@ -330,10 +426,20 @@ export function seasonalShell(game: GameClient, slug: string, hosted: boolean) {
     state => updateStage(state, false), () => { if (latest) present(latest, false) }, !capture)
   join.onsubmit = event => {
     event.preventDefault()
+    awaitingPlace = false
     pendingProfile = slug === 'sila-yolu'
-    send({ type: 'join', name: name.value, text: game.meta.join.word })
+    noticeSeen = true; localStorage.setItem(noticeKey, 'seen')
+    localStorage.setItem(listingKey, listingChoice ? 'on' : 'off')
+    send({ type: 'join', name: name.value, text: game.meta.join.word, listing: listingChoice })
   }
+  const availability = !capture ? watchAvailability(values => {
+    const value = values?.find(value => value.slug === slug)
+    showAvailablePlaces(places, value)
+    if (awaitingPlace && value && value.taken < value.quota && !self && socket?.readyState === WebSocket.OPEN) join.requestSubmit()
+  }) : undefined
   function connect() {
+    listingChoice = readListingChoice(); noticeSeen = localStorage.getItem(noticeKey) === 'seen'
+    updateDisclosure()
     const url = new URL(`/${slug}/party`, location.href)
     url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'
     url.searchParams.set(capture ? 'capture' : 'play', '')
@@ -344,11 +450,23 @@ export function seasonalShell(game: GameClient, slug: string, hosted: boolean) {
     socket.onmessage = event => {
       const state: Message<SeasonalState> = JSON.parse(event.data)
       if (state.type === 'error') {
-        error.textContent = state.message; coach?.refused(state.message); pendingProfile = false; return
+        error.textContent = state.message; listed.report(state.message); coach?.refused(state.message); pendingProfile = false
+        awaitingPlace = 'code' in state && state.code === 'quota-full'
+        if (awaitingPlace) void availability?.refresh()
+        return
       }
       latest = state
       serverOffset = state.now - Date.now()
       self = state.self ?? null
+      if (self) awaitingPlace = false
+      if (initial && self) {
+        const participant = [...state.players, ...state.queue].find(p => p.name === self)
+        if (!noticeSeen && participant?.listing) sendAction({ kind: 'listing', enabled: false })
+        else if (noticeSeen && participant && !!participant.listing !== listingChoice) {
+          if (state.phase === 'waiting' || state.phase === 'results' || !listingChoice) sendAction({ kind: 'listing', enabled: listingChoice })
+          else pendingListing = true
+        }
+      }
       connection.textContent = 'Bağlı'; connection.className = 'connection online'
       coach?.observe(state, self)
       if (coach?.active) return
@@ -363,19 +481,36 @@ export function seasonalShell(game: GameClient, slug: string, hosted: boolean) {
     }
   }
   function present(state: SeasonalState, initial: boolean) {
+      listingChoice = readListingChoice(); noticeSeen = localStorage.getItem(noticeKey) === 'seen'
       const beforeRound = state.phase === 'waiting' || state.phase === 'results'
+      home.hidden = capture || !beforeRound
       app.dataset.phase = state.phase
       app.classList.toggle('has-player', !!self)
       app.classList.toggle('is-capture', capture)
       updateClock(state)
+      listed.update(state, self)
+      if (state.phase !== 'results' && tableOpen) {
+        tableOpen = false; app.classList.remove('results-table-open')
+        tableToggle.setAttribute('aria-expanded', 'false'); tableToggle.textContent = 'Puanları gör'
+      }
       join.hidden = capture || !!self
+      if (self && error.parentElement !== app) app.insertBefore(error, join)
+      else if (!self && error.parentElement !== join) join.prepend(error)
       greeting.hidden = capture || !!self || state.phase !== 'waiting'
       settings.hidden = capture || !self || !beforeRound || !settingsOpen
       sharing.hidden = capture || state.phase === 'playing' || !shareOpen
       if (!beforeRound) settingsOpen = false
       if (state.phase === 'playing') shareOpen = false
       boosts.hidden = !self || !beforeRound
-      dock.hidden = capture || state.phase === 'playing'
+      dock.hidden = capture || state.phase === 'playing' || state.phase === 'results'
+      if (state.phase === 'playing' && !secondary.hidden) closeSecondary()
+      returningNotice.hidden = capture || !self || noticeSeen
+      app.classList.toggle('has-listing-notice', !returningNotice.hidden)
+      if (pendingListing && self && noticeSeen && beforeRound) {
+        pendingListing = false
+        const participant = [...state.players, ...state.queue].find(p => p.name === self)
+        if (participant && !!participant.listing !== listingChoice) sendAction({ kind: 'listing', enabled: listingChoice })
+      }
       neighbours.hidden = !self || state.phase !== 'waiting'
       hero.hidden = state.phase === 'results'
       copy.disabled = whatsapp.disabled = !self
@@ -386,12 +521,18 @@ export function seasonalShell(game: GameClient, slug: string, hosted: boolean) {
       personal = !capture && self ? progress.record(state, self) : undefined
       progressCopy.hidden = challenge.hidden = challengeScope.hidden = !personal
       if (personal) {
-        setText(recordCopy, `${personal.improved ? 'Yeni rekor! · ' : personal.first ? 'İlk sonucun · ' : ''}Rekorun: ${markText(personal.best, state)}`)
+        setText(recordCopy, `${personal.improved ? 'Yeni rekor! ' : ''}${state.kind === 'bayram' ? `${personal.best.visits} · ${personal.best.sweets}` : personal.best.score.toLocaleString('tr')}`)
+        recordCopy.setAttribute('aria-label', `Rekorun: ${markText(personal.best, state)}`)
+        if (!recordCopy.querySelector('svg')) recordCopy.insertAdjacentHTML('afterbegin', icon('gift'))
         recordCopy.classList.toggle('is-new-record', personal.improved)
-        setText(goalCopy, `Hedef: ${personal.goal}`)
+        setText(goalCopy, personal.goal)
+        goalCopy.setAttribute('aria-label', `Hedef: ${personal.goal}`)
+        if (!goalCopy.querySelector('svg')) goalCopy.insertAdjacentHTML('afterbegin', icon('flag'))
         const index = personal.series.findIndex(p => p.name === self)
         const rival = personal.series[index > 0 ? index - 1 : 1]
-        setText(seriesCopy, rival ? `Seri · Sen ${personal.series[index].wins} — ${rival.name} ${rival.wins}` : '')
+        setText(seriesCopy, rival ? `${personal.series[index].wins}–${rival.wins}` : '')
+        seriesCopy.setAttribute('aria-label', rival ? `Seri: Sen ${personal.series[index].wins}, ${rival.name} ${rival.wins}` : '')
+        if (!seriesCopy.querySelector('svg')) seriesCopy.insertAdjacentHTML('afterbegin', icon('people'))
         seriesCopy.hidden = !rival
         seriesCopy.setAttribute('aria-description', 'Bu odadaki insan oyuncular arasındaki sonuçlar; yalnızca bu cihazda saklanır.')
       }
@@ -399,6 +540,11 @@ export function seasonalShell(game: GameClient, slug: string, hosted: boolean) {
       setText(neighbourTitle, `Sokaktaki oyuncular · ${state.count}/${game.meta.capacity}`)
       roster.replaceChildren(...state.players.map(p => el('span', `${p.name} · ${scoreLine(p, state.kind)}`)))
       if (me) {
+        stopListing.hidden = !me.listing
+        if (settingsWithdrawal && !me.listing) {
+          setText(withdrawalStatus, me.notice?.message ?? 'Yeni sonuçların listelenmeyecek. Eski kayıtlar doğrulanamadığında kalabilir.')
+          settingsWithdrawal = false
+        }
         setText(tokenText, `${me.tokens} deneme jetonu · ${me.freeBoosts} ücretsiz destek`)
         setText(settings.querySelector('h2')!, state.phase === 'results' ? 'Sonraki turun desteği' : 'Küçük bir destek')
         const selected = state.phase === 'results' ? me.reservation?.boosts ?? [] : me.boosts
@@ -415,13 +561,14 @@ export function seasonalShell(game: GameClient, slug: string, hosted: boolean) {
       }
       if (!results.hidden) {
         const large = state.players.length > (state.kind === 'sila' ? 8 : 6)
-        const pinned = large && state.players.some(p => p.name === self)
+        const pinned = (large || !tableOpen) && state.players.some(p => p.name === self)
         app.classList.toggle('has-large-results', large)
         ranking.classList.add('results-ranking')
         ranking.setAttribute('aria-label', 'Oyuncuların sıralaması ve puanları')
         if (large) ranking.tabIndex = 0
         else ranking.removeAttribute('tabindex')
-        scrollHint.hidden = !large
+        ranking.hidden = !tableOpen
+        scrollHint.hidden = !large || !tableOpen
         ownRanking.hidden = !pinned
         setText(resultsTitle, state.kind === 'bayram' ? state.players.some(p => p.visits.length)
           ? `En Çok Ziyaret: ${state.players[0]?.name ?? '—'}` : 'Tur sonucu · 0 ziyaret' : 'Tur sonucu')
@@ -432,9 +579,10 @@ export function seasonalShell(game: GameClient, slug: string, hosted: boolean) {
           const row = el('li')
           row.setAttribute('aria-label', `${i + 1}. ${p.name} — ${scoreLine(p, state.kind)}`)
           row.append(el('span', `${i + 1}. ${p.name}`, 'result-person'))
-          if (state.kind !== 'bayram') row.append(el('strong', `${p.score} puan`, 'result-points'))
+          if (state.kind !== 'bayram') row.append(el('strong', String(p.score), 'result-points'))
           else row.append(el('small', scoreLine(p, state.kind)))
           row.dataset.rank = String(i + 1)
+          row.dataset.bot = String(p.bot)
           row.classList.toggle('is-self', p.name === self)
           row.classList.toggle('is-podium', i < 3)
           if (state.kind === 'iftar') {
@@ -458,6 +606,7 @@ export function seasonalShell(game: GameClient, slug: string, hosted: boolean) {
         })
         ranking.replaceChildren(...rows.filter(row => !pinned || !row.classList.contains('is-self')))
         ownRanking.replaceChildren(...rows.filter(row => pinned && row.classList.contains('is-self')))
+        if (!tableOpen && !pinned && rows[0]) { ownRanking.hidden = false; ownRanking.append(rows[0].cloneNode(true)) }
       }
       updateStage(state, initial)
       ending(state, self)

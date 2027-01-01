@@ -14,7 +14,7 @@
   border: 2px solid #fff3cc;
   border-radius: 1.5cqw;
   color: #fff8df;
-  background: #197d74;
+  background: #176e66;
   box-shadow: 0 3px 0 #125952, 0 8px 18px #163f5930;
   text-align: center;
   pointer-events: none;
@@ -88,8 +88,8 @@
 .sila-yolu .sila-cargo.at-stop { background: #ffdc84 }
 .sila-yolu .world-cue { max-width: 93%; white-space: normal; font-size: clamp(10px, 2.7cqw, 25px); padding: 8px 12px }
 .sila-yolu .sila-welcome { position: absolute; inset: 55% 3% 0; z-index: 3; text-align: center; pointer-events: none; color: #fff8df; text-shadow: 0 2px 8px #2c5347, 0 1px 2px #254d39 }
-.sila-yolu .sila-welcome h2 { font-size: clamp(23px, 6cqw, 58px); margin: 0; line-height: 1.1 }
-.sila-yolu .sila-welcome p { font-size: clamp(11px, 2.8cqw, 27px); margin: 5px 0 }
+.sila-yolu .sila-welcome h2 { display: inline-block; padding: 4px 8px; border-radius: 10px; background: #fff0cc; color: #315d50; text-shadow: none; font-size: clamp(23px, 6cqw, 58px); margin: 0; line-height: 1.1 }
+.sila-yolu .sila-welcome p { width: fit-content; padding: 3px 8px; border-radius: 10px; background: #fff0cc; color: #315d50; text-shadow: none; font-size: clamp(11px, 2.8cqw, 27px); margin: 5px auto }
 .sila-yolu button.sila-skip { position: absolute; bottom: 22%; left: 50%; transform: translateX(-50%); pointer-events: auto; font-size: clamp(11px, 2.8cqw, 27px); background: #fff2c9; border-radius: 24px; max-width: 85% }
 .sila-yolu.is-capture .sila-skip,
 .sila-yolu.is-capture .sila-lane-target,
@@ -216,7 +216,7 @@
 
 .sila-yolu .sila-welcome.is-results { top: 55% }
 .sila-yolu.has-large-results:not(.sila-results-intro) .sila-welcome.is-results { top: 60% }
-.sila-yolu .sila-welcome.is-results h2 { color: #fff8db; text-shadow: 0 2px 0 #35684b, 0 3px 9px #35684b80 }
+.sila-yolu .sila-welcome.is-results h2 { color: #315d50; text-shadow: none }
 .sila-yolu .sila-welcome.is-results p { display: inline-block; padding: 1cqw 3cqw; border-radius: 20px; background: #fff0ccf2; color: #315d50; text-shadow: none }
 .sila-yolu[data-phase=results] .sila-skip { display: none }
 .sila-yolu.sila-results-intro .seasonal-results { visibility: hidden; pointer-events: none }

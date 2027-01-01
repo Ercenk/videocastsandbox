@@ -42,7 +42,8 @@ export function seasonalSocket(client: WebSocket, directory: RoomDirectory, opti
         send({ type: 'error', message: 'Tur bir sunucu hatası nedeniyle durduruldu. Destekler iade edildi.' })
         return
       }
-      send({ type: 'error', message: error instanceof InputError ? error.message : 'Geçersiz veri.' })
+      send({ type: 'error', message: error instanceof InputError ? error.message : 'Geçersiz veri.',
+        ...(error instanceof InputError && error.code ? { code: error.code } : {}) })
     }
   })
 }

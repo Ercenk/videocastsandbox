@@ -1,8 +1,10 @@
 import { randomBytes } from 'node:crypto'
-import type { GameDefinition, Message, Snapshot } from '../src/protocol.ts'
+import type { GameAvailabilitySnapshot, GameDefinition, Message, PlayCommand, Snapshot } from '../src/protocol.ts'
+import { playerQuotas, validatePlayerQuota } from '../games/registry.ts'
 import { InputError } from './input.ts'
 import { Playtest } from './play.ts'
 import { roomClock } from './scene.ts'
+import type { RecordsPort } from '../src/seasonal-records.ts'
 
 export function playSession(game: GameDefinition, updated?: () => void) {
   const party = new Playtest(game)
@@ -40,22 +42,71 @@ export class RoomDirectory {
   private sequence = 0
   private registry: ReadonlyMap<string, GameDefinition>
   private limit: number
+  private records: RecordsPort | undefined
+  private quotas = new Map<string, number>()
+  private participants = new Map<string, Map<string, Set<Playtest<Snapshot>>>>()
 
-  constructor(registry: ReadonlyMap<string, GameDefinition>, limit = 96) {
+  constructor(registry: ReadonlyMap<string, GameDefinition>, limit?: number, records?: RecordsPort) {
     this.registry = registry
-    this.limit = limit
+    for (const [slug, game] of registry) {
+      this.quotas.set(slug, validatePlayerQuota(playerQuotas[slug] ?? game.meta.capacity, game.meta.capacity))
+      this.participants.set(slug, new Map())
+    }
+    // One room per seasonal identity, plus one empty/default room per direct game.
+    // Non-direct games (Pool) keep their singleton outside this directory.
+    this.limit = limit ?? [...registry].reduce((sum, [slug, game]) =>
+      sum + (game.meta.direct ? this.quotas.get(slug)! + 1 : 0), 0)
+    this.records = records
   }
 
   get size() { return this.rooms.size }
+  get roomLimit() { return this.limit }
+
+  availability(now = Date.now()): GameAvailabilitySnapshot {
+    this.reclaim(now)
+    return { games: [...this.quotas].map(([slug, quota]) => {
+      const people = this.participants.get(slug)!
+      for (const [id, parties] of people) {
+        for (const party of parties) if (!party.self(id)) parties.delete(party)
+        if (!parties.size) people.delete(id)
+      }
+      return { slug, quota, taken: people.size }
+    }) }
+  }
+
+  private retain(slug: string, party: Playtest<Snapshot>, id: string) {
+    if (!party.self(id)) return
+    const people = this.participants.get(slug)!
+    const parties = people.get(id) ?? new Set<Playtest<Snapshot>>()
+    parties.add(party)
+    people.set(id, parties)
+  }
+
+  receive(slug: string, party: Playtest<Snapshot>, id: string, command: PlayCommand, now: number) {
+    if (command.type === 'join') {
+      const game = this.availability(now).games.find(game => game.slug === slug)
+      if (!game) throw new InputError('Oyun bulunamadı.')
+      if (!this.participants.get(slug)!.has(id) && game.taken >= game.quota) {
+        throw new InputError('Bu oyun şu anda dolu. Bir yer açılınca yeniden dene.', 'quota-full')
+      }
+    }
+    const accepted = party.receiveCommand(id, command, now)
+    this.retain(slug, party, id)
+    return accepted
+  }
 
   private create(slug: string, scope: string) {
     const game = this.registry.get(slug)
     if (!game?.meta.direct) throw new InputError('Oyun odası bulunamadı.')
     if (this.rooms.size >= this.limit) throw new InputError('Şu anda tüm odalar dolu. Kısa süre sonra yeniden dene.')
+    if ([...this.rooms.values()].filter(session => session.slug === slug).length >= this.quotas.get(slug)! + 1) {
+      throw new InputError('Bu oyunun odaları şu anda dolu. Kısa süre sonra yeniden dene.')
+    }
     const roomId = scope || randomBytes(8).toString('hex')
     const key = `${slug}:${scope ? 'private' : 'shared'}:${roomId}`
     const session: Session = { ...playSession(game, () => this.refreshCaptures(slug, Date.now())),
       slug, key, roomId, privateRoom: !!scope, order: ++this.sequence }
+    if (this.records) session.party.room.setRecords?.(this.records)
     if (!session.party.room.admission) { session.stop(); throw new Error('Direct games must expose room admission.') }
     this.rooms.set(key, session)
     return session
@@ -117,6 +168,9 @@ export class RoomDirectory {
     this.reclaim(now)
     const identity = `${slug}:${id}`
     const previous = !scope && id !== null ? this.identities.get(identity) : undefined
+    if (scope && id === null && !this.rooms.has(`${slug}:private:${scope}`)) {
+      throw new InputError('İzlenecek oda bulunamadı. Önce bir oyuncu katılmalı.')
+    }
     const current = scope ? this.rooms.get(`${slug}:private:${scope}`) ?? this.create(slug, scope)
       : previous?.party.self(id!) ? previous : id === null ? this.capture(slug) : this.waiting(slug)
     const connection: DirectoryConnection = {
@@ -127,7 +181,10 @@ export class RoomDirectory {
         const old = connection.current
         if (old === next) return
         old.viewers.delete(connection.publish)
-        if (id !== null) old.party.detach(id, at)
+        if (id !== null) {
+          old.party.detach(id, at)
+          old.party.movePending(id, next.party)
+        }
         if (!old.viewers.size) old.idleAt = at
         connection.current = next
         next.idleAt = 0
@@ -147,6 +204,7 @@ export class RoomDirectory {
           connection.current.party.transfer(id, next.party, at)
           this.move(slug, id, next, at)
           this.identities.set(identity, next)
+          this.retain(slug, next.party, id)
           next.broadcast(at)
           return true
         }
@@ -154,7 +212,7 @@ export class RoomDirectory {
           const next = connection.current.party.room.admission!().open ? connection.current : this.waiting(slug)
           this.move(slug, id, next, at)
         }
-        const accepted = connection.current.party.receiveCommand(id, command, at)
+        const accepted = this.receive(slug, connection.current.party, id, command, at)
         if (!scope && connection.current.party.self(id)) this.identities.set(identity, connection.current)
         if (accepted) connection.current.broadcast(at)
         return accepted
@@ -181,5 +239,6 @@ export class RoomDirectory {
     this.rooms.clear()
     this.identities.clear()
     this.connections.clear()
+    for (const people of this.participants.values()) people.clear()
   }
 }

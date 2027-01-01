@@ -51,7 +51,7 @@ try {
   }
   async function admit({ page, name }) {
     await page.getByLabel('Adın', { exact: true }).fill(name)
-    await page.locator('.seasonal-join button').click()
+    await page.locator('.seasonal-join button[type=submit]').click()
     await page.waitForFunction(name => window.gameState?.self === name, name)
   }
   async function shot(page, file) {

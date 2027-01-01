@@ -3,13 +3,16 @@ services:
   scene:
     build:
       context: .
-    image: sundown-rooftop:local
+    image: ${SUNDOWN_IMAGE:-sundown-rooftop:local}
     restart: unless-stopped
     environment:
       SUNDOWN_HOSTNAME: ${SUNDOWN_HOSTNAME:?Set SUNDOWN_HOSTNAME}
       SUNDOWN_ACCESS_TEAM_DOMAIN: ${SUNDOWN_ACCESS_TEAM_DOMAIN:?Set SUNDOWN_ACCESS_TEAM_DOMAIN}
       SUNDOWN_ACCESS_AUD: ${SUNDOWN_ACCESS_AUD:?Set SUNDOWN_ACCESS_AUD}
       SUNDOWN_PLAYTEST: "${SUNDOWN_PLAYTEST:-false}"
+      SUNDOWN_RECORDS_FILE: /data/records.json
+    volumes:
+      - seasonal-records:/data
     read_only: true
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
@@ -42,3 +45,5 @@ networks:
   frontend:
     external: true
     name: frontend
+volumes:
+  seasonal-records:

@@ -1,4 +1,15 @@
 .seasonal { margin: 0; overflow: hidden; color: #fff8e6; background: #101623; font-family: 'Trebuchet MS', sans-serif; -webkit-tap-highlight-color: transparent }
+.seasonal b, .seasonal strong { color: inherit }
+.seasonal .game-availability { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: inherit; font-size: 12px; font-weight: 800; line-height: 16px }
+.seasonal .game-availability meter { width: 35%; height: 12px; accent-color: #287667 }
+.seasonal .game-availability[data-full=true] { color: #863744; background: #fff0cc; border-radius: 5px; padding: 1px 4px }
+.seasonal .join-availability { flex-wrap: wrap; row-gap: 4px }
+.seasonal .game-availability-waiting { flex-basis: 100%; font-size: 12px; line-height: 16px; font-weight: 400 }
+.seasonal .seasonal-join .seasonal-error { position: static; inset: auto; margin: 0; transform: none; width: auto; background: #fff0cc; color: #863744; padding: 6px; border-radius: 8px; font-size: 14px }
+.seasonal-join:has(.seasonal-error:not(:empty)) .game-availability-waiting { display: none }
+.seasonal-join:has(.seasonal-error:not(:empty)) h2 { display: none }
+.seasonal .seasonal-join .listing-choice { margin-bottom: 8px }
+.seasonal-app:has(.seasonal-error:not(:empty)) .object-feedback { display: none }
 .seasonal main { padding: 0; display: block; min-height: 0; height: 100dvh }
 .seasonal #scene { width: min(100vw, 56.25dvh); height: 100dvh; min-height: 0; aspect-ratio: auto; margin: auto; border-radius: 0; box-shadow: 0 0 100px #0008; overflow: hidden; container-type: size }
 .seasonal [hidden] { display: none !important }
@@ -7,12 +18,16 @@
 .seasonal-app.bayram-ziyareti { background: linear-gradient(#89d5e0 0%, #d0efcf 38%, #a8c788 100%) }
 .seasonal-app.sila-yolu { background: linear-gradient(#5ab0da 0%, #c4e6ed 34%, #a8b598 55%, #628e76 100%); --accent: #ffd168; --ink: #243f66 }
 .seasonal-app.iftar-sofrasi { background: linear-gradient(#4c427f 0%, #c37e8c 34%, #efb783 55%, #5b556c 100%); --accent: #ffce75; --ink: #412b56 }
+.seasonal .game-home { position: absolute; z-index: 16; right: 12px; top: calc(max(12px,var(--safe-top)) + 44px); display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; color: #453149; background: #fff4d8; border: 2px solid #ffde91; text-decoration: none }
+.seasonal .game-home svg { width: 24px; height: 24px }
+.seasonal .game-home:focus-visible { outline: 3px solid #18294c; outline-offset: 3px }
+.seasonal-app[data-phase=results] .game-home { top: auto; right: auto; left: 12px; bottom: max(12px,var(--safe-bottom)) }
 .seasonal-stage { position: absolute; inset: 0; isolation: isolate; overflow: hidden }
 .world-canvas, .world-labels { position: absolute; inset: 0; width: 100%; height: 100%; display: block }
 .world-labels { pointer-events: none; z-index: 1 }
 .seasonal header { position: absolute; inset: max(20px, env(safe-area-inset-top)) 20px auto; height: auto; padding: 0; background: none; border: 0; align-items: flex-start; pointer-events: none; z-index: 4; text-shadow: 0 2px 12px #25354c70 }
 .seasonal h1 { font-family: 'Barlow Condensed', sans-serif; font-size: clamp(30px, 8cqw, 74px); line-height: .96; letter-spacing: -.5px; font-weight: 800; display: block; max-width: 78%; text-wrap: balance }
-.seasonal .eyebrow { font-size: clamp(9px, 2.2cqw, 21px); font-weight: 700; display: block; letter-spacing: 1px; margin-bottom: 1px; color: #fff8de }
+.seasonal .eyebrow { font-size: clamp(9px, 2.2cqw, 21px); font-weight: 700; display: block; width: fit-content; max-width: 100%; letter-spacing: 1px; margin-bottom: 1px; padding: 2px 5px; border-radius: 6px; color: #fff8de; background: #26354a; text-shadow: none }
 .seasonal h1 { width: 58cqw; max-width: none; line-height: 0 }
 .seasonal .scene-logo { width: 100%; height: auto; overflow: visible; filter: drop-shadow(0 3px 0 #67355777) }
 .seasonal .connection { position: absolute; right: 0; top: 0; font-size: clamp(9px, 2.2cqw, 20px); background: #233653b5; border: 1px solid #ffffff50; border-radius: 20px; padding: 7px 10px; white-space: nowrap }
@@ -83,7 +98,7 @@
 .seasonal-sharing > button:not(.modal-close) { display: flex; width: 100%; margin-top: 9px }
 .seasonal-error:not(:empty), .seasonal .invitation:not(:empty) { position: absolute; z-index: 30; left: 5%; right: 5%; top: 20%; padding: 12px 16px; border-radius: 18px; color: #702a36; background: #fff0dc; box-shadow: 0 5px 40px #33203140 }
 .seasonal .invitation:not(:empty) { top: 25%; font-size: 14px }
-.seasonal-neighbours { position: absolute; z-index: 4; bottom: 12%; left: 6%; right: 6%; text-align: center; pointer-events: none; text-shadow: 0 1px 5px #213345 }
+.seasonal-neighbours { position: absolute; z-index: 4; bottom: 12%; left: 6%; right: 6%; padding: 4px 6px; border-radius: 8px; color: #fff8de; background: #26354a; text-align: center; pointer-events: none; text-shadow: none }
 .seasonal-neighbours > span { display: block; font-weight: bold; font-size: 12px }
 .seasonal-neighbours .joined-names { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 10px; margin-top: 6px; font-size: 10px }
 .scene-dock { position: absolute; bottom: max(16px, env(safe-area-inset-bottom)); left: 5%; right: 5%; display: flex; justify-content: center; gap: 8px; z-index: 6 }
@@ -91,6 +106,8 @@
 .seasonal .scene-dock svg { width: 18px; height: 18px }
 .seasonal-results { position: absolute; top: 19%; left: 5%; right: 5%; background: #29314de8; border: 1px solid #fff7; border-radius: 25px; padding: 18px; z-index: 5; backdrop-filter: blur(12px); max-height: 66%; overflow-y: auto }
 .seasonal-results h2 { font-size: clamp(22px, 5.5cqw, 52px); margin-bottom: 7px }
+.seasonal .seasonal-join input::placeholder { color: #59606c; opacity: 1 }
+.seasonal .sila-yolu .seasonal-results h2 { color: #32414d; background: #fff4d8; border-radius: 10px; text-shadow: none }
 .seasonal-results ol { margin: 10px 0 12px; list-style: none }
 .seasonal-results li { display: block; font-size: clamp(10px, 2.6cqw, 24px); padding: 5px 7px; border-radius: 7px; line-height: 1.25 }
 .seasonal-results li.is-self { background: #ffe1a32b; color: #ffe3a2 }
@@ -266,3 +283,88 @@
 .is-phone.is-compact:not(.has-player):not(.is-practicing) h1 { width: 42cqw }
 .is-phone.is-editing .scene-brand, .is-phone.is-editing .scene-dock, .is-phone.is-editing .scene-help { display: none }
 .is-phone.is-editing .seasonal-join { top: calc(var(--safe-top) + 8px); bottom: calc(var(--safe-bottom) + 8px); max-height: none; padding: 12px }
+
+.seasonal .listing-choice { display: flex; align-items: center; gap: 8px; min-height: 44px; color: #fff5dd; font-size: 14px; line-height: 1.25 }
+.seasonal .listing-choice input { appearance: auto; width: 44px; height: 44px; min-height: 44px; flex: 0 0 44px; margin: 0; padding: 0; accent-color: #ffce75 }
+.seasonal .listing-disclosure { font-size: 12px; line-height: 16px; color: #fff5dd }
+.seasonal .results-view-actions { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; flex: 0 0 auto; pointer-events: auto }
+.seasonal .seasonal-app .seasonal-results .results-view-actions button { position: static; transform: none; display: block; width: 100%; min-width: 0; margin: 0; padding: 6px; min-height: 44px; font-size: 12px }
+.seasonal .seasonal-app.is-phone.has-round-ending[data-phase=results] .seasonal-results { bottom: calc(var(--safe-bottom) + 80px) }
+.seasonal .seasonal-app.has-round-ending:not(.results-table-open)[data-phase=results] .seasonal-results { top: calc(var(--safe-top) + 8px); bottom: calc(var(--safe-bottom) + 80px); left: 8px; right: 8px; height: auto; max-height: none; display: flex; flex-direction: column; gap: 4px; padding: 0; border: 0; background: none; box-shadow: none; backdrop-filter: none; overflow: visible; pointer-events: none }
+.seasonal .seasonal-app.has-round-ending:not(.results-table-open) .seasonal-results ol.results-own { flex: 0 0 auto; padding: 0; margin: 0; list-style: none }
+.seasonal .seasonal-app.has-round-ending:not(.results-table-open) .results-view-actions { margin-top: auto }
+.seasonal .seasonal-app.has-round-ending:not(.results-table-open) .round-followup { margin-top: 0; pointer-events: auto }
+.seasonal .seasonal-app.has-round-ending .seasonal-results > p.round-progress:not([hidden]) { display: flex; align-items: center; justify-content: space-evenly; gap: 6px; padding: 4px 6px; min-height: 24px; font-size: 12px; line-height: 16px; white-space: nowrap }
+.seasonal .seasonal-app.has-round-ending .seasonal-results > p.results-detail,
+.seasonal .seasonal-app.is-phone.has-round-ending[data-phase=results] .seasonal-results > p.results-detail { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); padding: 0; margin: 0 }
+.seasonal .round-progress > span { display: inline-flex; align-items: center; gap: 3px; min-width: 0 }
+.round-progress svg { width: 14px; height: 14px; flex: 0 0 14px }
+.seasonal .seasonal-app.results-table-open.has-round-ending .seasonal-results > p:is(.round-report, .round-progress, .results-detail):not([hidden]) { display: none }
+.seasonal .seasonal-app.is-phone.has-round-ending[data-phase=results] .seasonal-results .result-person { max-width: calc(100% - 40px) }
+.seasonal .seasonal-app.is-phone.has-round-ending[data-phase=results] .seasonal-results li[data-bot=true] .result-person { max-width: none }
+.seasonal .seasonal-app.has-round-ending[data-phase=results] .seasonal-results .result-points { font-size: 12px; white-space: nowrap; color: inherit }
+.seasonal .seasonal-top-list { position: absolute; z-index: 45; inset: calc(var(--safe-top) + 12px) 12px calc(var(--safe-bottom) + 64px); display: flex; flex-direction: column; gap: 8px; padding: 14px; color: #56384c; background: #fff4dc; border: 3px solid #df8299; border-radius: 22px; overflow: auto; overscroll-behavior: contain; touch-action: pan-y pinch-zoom }
+.has-top-list > :not(.seasonal-top-list) { visibility: hidden }
+.seasonal .sila-yolu .seasonal-top-list { color: #245c55; background: #edf8e9; border-color: #3a9685; border-radius: 12px }
+.seasonal .iftar-sofrasi .seasonal-top-list { color: #63384f; background: #fff0d6; border-color: #c78d57 }
+.seasonal .seasonal-top-list h2 { display: flex; gap: 8px; align-items: center; min-height: 44px; font-size: 23px; line-height: 26px; padding-right: 44px; margin: 0 0 8px }
+.seasonal-top-list h2 svg { width: 24px; height: 24px; flex: 0 0 24px }
+.seasonal .seasonal-top-list .modal-close { color: inherit; font-size: 12px; border-radius: 12px; background: #dca96355 }
+.seasonal .top-list-tabs { display: flex; gap: 8px; flex: 0 0 auto }
+.seasonal .top-list-tabs button { flex: 1; min-height: 44px; margin: 0; padding: 6px; font-size: 14px; color: inherit; background: #fffbef }
+.seasonal .top-list-tabs button[aria-pressed=true] { background: #ffcf75; border-color: #886047; font-weight: 700 }
+.seasonal .top-list-reset, .seasonal .top-list-scope { font-size: 12px; line-height: 16px; margin: 0; color: inherit }
+.seasonal .top-list-summary { padding: 8px; background: #f1d5a1; border-radius: 12px; font-size: 14px; line-height: 18px; margin: 0; color: inherit }
+.seasonal .top-list-rows { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; overflow: auto; flex: 1 1 auto; min-height: 0 }
+.seasonal .top-list-rows li { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; align-items: center; gap: 6px; background: #fffaee; padding: 8px; border-radius: 12px; min-height: 46px; color: inherit; font-size: 14px }
+.seasonal .top-list-rows .is-self { background: #ffd177 }
+.seasonal .top-list-rows strong, .seasonal .top-list-place { color: inherit }
+.seasonal .top-list-rows li > span { overflow-wrap: anywhere }
+.seasonal .results-reveal { pointer-events: auto }
+.seasonal .listing-choice { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center }
+.seasonal .listing-disclosure { margin: 0; font-size: 14px; line-height: 18px }
+.seasonal .listing-toggle { min-height: 44px; max-width: 116px; margin: 0; padding: 8px; font-size: 14px; font-weight: 700; color: #293c47; background: #ffe3a6 }
+.seasonal .seasonal-listing-notice, .seasonal .seasonal-options { position: absolute; z-index: 48; left: 12px; right: 12px; bottom: calc(var(--safe-bottom) + 76px); padding: 12px; border-radius: 16px; background: #fff2d5; color: #354553; display: grid; gap: 8px; box-shadow: 0 8px 28px #182b4655 }
+.has-listing-notice > :not(.seasonal-listing-notice), .has-options > :not(.seasonal-options) { visibility: hidden }
+.seasonal .seasonal-listing-notice .listing-toggle { max-width: none }
+.seasonal .seasonal-listing-notice button, .seasonal .seasonal-options button { min-height: 44px; margin: 0; font-size: 14px; padding: 8px }
+.seasonal .seasonal-options h2 { font-size: 18px; min-height: 44px; padding-right: 52px; margin: 0 }
+.seasonal .seasonal-options .modal-close { min-width: 44px; width: 44px }
+.seasonal .results-view-actions { grid-template-columns: repeat(3, minmax(0, 1fr)) }
+.seasonal .scene-dock { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+.seasonal .seasonal-top-list { inset: calc(var(--safe-top) + 8px) 8px calc(var(--safe-bottom) + 8px); padding: 8px; gap: 5px; overflow: hidden; border: 0; border-radius: 12px; color: #24343a; background: linear-gradient(#b4dfd6 0 48%, #8cb575 48%); box-shadow: none }
+.seasonal .sila-yolu .seasonal-top-list { border: 0; color: #1b3633; background: linear-gradient(#b3dcd4, #f7dda2 48%, #85b278 48%) }
+.seasonal .iftar-sofrasi .seasonal-top-list { border: 0; color: #fff4dc; background: linear-gradient(#413653, #775469) }
+.seasonal .seasonal-top-list h2 { min-height: 44px; flex: 0 0 auto; margin: 0; font-size: 18px; line-height: 22px; padding-right: 52px }
+.seasonal .seasonal-top-list .modal-close { top: 8px; right: 8px; min-width: 44px; min-height: 44px; width: 44px; background: #fff2cce8; color: #384b48 }
+.seasonal .top-list-filters { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; flex: 0 0 auto }
+.seasonal .top-list-tabs { gap: 4px }
+.seasonal .top-list-tabs button { font-size: 12px; padding: 4px 2px; border-radius: 8px; color: #374852 }
+.seasonal .top-list-reset, .seasonal .top-list-scope, .seasonal .top-list-listing-status { flex: 0 0 auto; font-size: 12px; line-height: 15px; margin: 0 }
+.seasonal .top-list-listing-status:empty { display: none }
+.seasonal .top-list-legend { display: flex; justify-content: center; align-items: center; gap: 4px; flex: 0 0 auto; font-size: 12px; line-height: 14px; margin: 0 }
+.top-list-legend svg { width: 14px; height: 14px }
+.seasonal .top-list-podium { position: relative; flex: 0 0 168px; display: flex; align-items: end; justify-content: center; gap: 6px; isolation: isolate; overflow: hidden; border-radius: 12px }
+.record-world { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1 }
+.seasonal .top-list-winner { flex: 0 1 30%; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; color: #24343a; text-align: center }
+.seasonal .top-list-winner > .top-list-name { display: grid; place-items: center; width: 100%; padding: 2px; min-height: 30px; background: #fff4d9e8; border-radius: 6px; overflow-wrap: anywhere; font-size: 12px; line-height: 14px }
+.record-character { width: 47px; height: 67px; flex: 0 0 auto }
+.record-podium-step { display: grid; place-items: center; align-self: stretch; height: 16px; font-size: 14px; background: #bf95b0; border: 1px solid #fff0ce }
+.top-list-winner[data-rank="1"] .record-podium-step { height: 34px; background: #efbf61 }
+.top-list-winner[data-rank="2"] .record-podium-step { height: 24px; background: #94b5bb }
+.seasonal .top-list-score { display: flex; align-items: center; justify-content: center; gap: 5px; flex: 0 0 auto; color: #34434a; font-size: 12px; white-space: nowrap; padding: 2px; border-radius: 5px; background: #fff4d9ed }
+.top-list-unit { display: inline-flex; align-items: center; gap: 2px }
+.top-list-unit svg { width: 14px; height: 14px; flex: 0 0 14px }
+.seasonal .top-list-summary { padding: 5px 7px; flex: 0 0 auto; min-height: 36px; font-size: 12px; line-height: 16px; color: #374852; background: #fff0cce8 }
+.seasonal .top-list-rows { display: flex; flex-direction: column; gap: 4px; flex: 1 1 auto; min-height: 0; overflow-y: auto }
+.seasonal .top-list-rows li, .seasonal .top-list-own li { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 5px; flex: 0 0 auto; align-items: center; min-height: 44px; padding: 5px; border-radius: 8px; font-size: 12px; line-height: 16px; color: #374852; background: #fff3dbea }
+.seasonal .top-list-own { flex: 0 0 auto; padding: 0; margin: 0; list-style: none }
+.seasonal .top-list-own li { background: #ffd177; border: 2px solid #fff4d8 }
+.seasonal .top-list-name { overflow-wrap: anywhere }
+.seasonal .top-list-listing-choice { flex: 0 0 auto; min-height: 44px; margin: 0; padding: 6px; font-size: 14px; color: #374852; background: #fff0cce8; border-radius: 8px }
+.seasonal .seasonal-top-list { bottom: auto; height: auto; max-height: calc(100% - var(--safe-top) - var(--safe-bottom) - 16px) }
+.seasonal .top-list-rows { flex: 0 1 auto; max-height: 144px }
+.seasonal .top-list-rows:empty { display: none }
+.has-top-list > .seasonal-stage { visibility: visible; pointer-events: none }
+.has-top-list > .seasonal-stage > :not(.world-canvas) { visibility: hidden }
+.has-top-list > .portrait-overlay, .has-options > .portrait-overlay, .has-listing-notice > .portrait-overlay { visibility: visible }

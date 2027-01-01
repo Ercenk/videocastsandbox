@@ -14,9 +14,10 @@
 }
 .bayram-ziyareti .greeting-ring {
   position: absolute;
-  inset: -5%;
-  width: 110%;
-  height: 110%;
+  right: calc(100% + 6px);
+  top: 16px;
+  width: 32px;
+  height: 32px;
   overflow: visible;
   transform: rotate(-90deg);
   pointer-events: none;
@@ -27,6 +28,8 @@
 .bayram-ziyareti .hand-target[data-step=second] .greeting-progress,
 .bayram-ziyareti .hand-target[data-step=done] .greeting-progress { stroke: #bdedb3 }
 .bayram-ziyareti button.world-target { min-width: 44px; min-height: 44px }
+.bayram-ziyareti button.hand-target { width: 64px; height: 64px }
+.bayram-ziyareti button.heart-target { width: 44px; height: 44px }
 
 .bayram-ziyareti.bayram-phone button.house {
   width: 16%;
@@ -61,7 +64,8 @@
   max-width: 112px;
 }
 .bayram-ziyareti.bayram-phone[data-phase=playing] .player-name.house-obscured { visibility: hidden }
-.bayram-ziyareti.bayram-phone[data-phase=results]:has(.seasonal-results:not([hidden])) .player-name { visibility: hidden }
+.bayram-ziyareti.bayram-phone[data-phase=results]:has(.seasonal-results:not([hidden])) .player-name:not([data-podium-rank]),
+.bayram-ziyareti.bayram-phone.results-table-open[data-phase=results] .player-name { visibility: hidden }
 .bayram-ziyareti.bayram-phone .doorway-line {
   top: calc(170px + var(--safe-top, 0px));
   left: 18%;

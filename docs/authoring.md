@@ -10,6 +10,10 @@ needs neither Three.js nor sound.
 ## Copy, register and play
 
 1. From the repository root, install dependencies with `npm ci` on Node 24+.
+   Keep the starter's `home.ts` alongside your game-owned logo and lightweight
+   original scene artwork. The protected selector reads this metadata for every
+   registered slug; no separate card registration is needed. Use a Turkish goal
+   and an honest duration/language, and do not start WebGL from home metadata.
    Stop the local server before changing the registry. Choose a new folder
    name that does not already exist. Copy the entire [starter](../templates/starter):
 

@@ -95,10 +95,11 @@ try {
     const scripts = await page.evaluate(() => performance.getEntriesByType('resource').map(entry => new URL(entry.name).pathname))
     assert.equal(scripts.filter(path => /\/client-[^/]+\.js$/.test(path)).length, 1, 'only the selected game client is fetched')
     assert.ok(scripts.some(path => /\/three\.module-[^/]+\.js$/.test(path)), 'the selected scene loads its shared Three chunk')
+    let holdLobby = false
     const checkpoint = async phase => {
-      if (process.env.PORTRAIT_MATRIX === '1') await pause(true)
+      if (process.env.PORTRAIT_MATRIX === '1' && !holdLobby) await pause(true)
       try { await collectPortraitCheck(() => portraitCheckpoint(page, { slug, phase, artifacts })) }
-      finally { if (process.env.PORTRAIT_MATRIX === '1') await pause(false) }
+      finally { if (process.env.PORTRAIT_MATRIX === '1' && !holdLobby) await pause(false) }
     }
     const noScroll = async (target, phase) => {
       assert.equal(await target.evaluate(() => document.documentElement.scrollHeight <= innerHeight && document.documentElement.scrollWidth <= innerWidth), true, `${slug} ${phase}: full scene without page scroll`)
@@ -118,7 +119,7 @@ try {
       })
       await collectPortraitCheck(async () => assert.deepEqual(clipped, [], `${slug} ${phase}: Turkish name accents have ink clearance`))
     }
-    const resultRows = () => page.locator('.seasonal-results li').evaluateAll(nodes => nodes.map(node => {
+    const resultRows = () => page.locator('.seasonal-results li:visible').evaluateAll(nodes => nodes.map(node => {
       const bounds = node.getBoundingClientRect()
       let left = Math.max(0, bounds.left), right = Math.min(innerWidth, bounds.right)
       let top = Math.max(0, bounds.top), bottom = Math.min(innerHeight, bounds.bottom)
@@ -144,7 +145,7 @@ try {
     const iftarParts = async () => {
       if (slug !== 'iftar-sofrasi') return
       const expected = await page.evaluate(() => window.gameState.players.map(p => p.parts))
-      for (const row of await page.locator('.seasonal-results li').all()) {
+      for (const row of await page.locator('.seasonal-results li:visible').all()) {
         const values = expected[Number(await row.getAttribute('data-rank')) - 1]
         for (const [label, key] of [['Yemek', 'dishes'], ['Takım', 'sets'], ['Konuk', 'guests'], ['Sevilen yemek', 'favourites']]) {
           const part = row.getByRole('img', { name: new RegExp(`^${label}:`) })
@@ -176,7 +177,8 @@ try {
       await page.getByLabel('Memleketin', { exact: true }).fill('İzmir')
       await page.getByLabel('Seni kim karşılasın?', { exact: true }).selectOption('komşular')
     }
-    await page.locator('.seasonal-join button').click()
+    await pause(true); holdLobby = true
+    await page.locator('.seasonal-join button[type=submit]').click()
     if (process.env.PORTRAIT_MATRIX === '1') {
       await page.waitForFunction(() => window.gameCommands.some(command => command.type === 'join' && command.name === 'Ayşe'), null, { timeout: 1500 })
         .catch(() => assert.fail(`${slug}: the first join tap after filling the focused name must send a join command (no second tap)`))
@@ -193,8 +195,8 @@ try {
     try {
       if (process.env.PORTRAIT_MATRIX === '1') await other.setViewportSize({ width: 390, height: 330 })
       await other.getByLabel('Adın', { exact: true }).fill('Ömer İÜĞŞ')
-      if (process.env.PORTRAIT_MATRIX === '1') await other.locator('.seasonal-join button').scrollIntoViewIfNeeded()
-      await other.locator('.seasonal-join button').click()
+      if (process.env.PORTRAIT_MATRIX === '1') await other.locator('.seasonal-join button[type=submit]').scrollIntoViewIfNeeded()
+      await other.locator('.seasonal-join button[type=submit]').click()
       if (process.env.PORTRAIT_MATRIX === '1') {
         await other.waitForFunction(() => window.gameCommands.some(command => command.type === 'join' && command.name === 'Ömer İÜĞŞ'), null, { timeout: 1500 })
           .catch(() => assert.fail(`${slug}: the first join tap with the keyboard-height viewport (390x330) must send a join command`))
@@ -214,12 +216,14 @@ try {
       return (Math.max(foreground, background) + .05) / (Math.min(foreground, background) + .05)
     })
     assert.ok(countContrast >= 4.5, `${slug}: player count contrast ${countContrast.toFixed(2)}:1 must reach 4.5:1`)
+    await page.getByRole('button', { name: 'Diğer', exact: true }).click()
     await page.getByRole('button', { name: 'Deneme', exact: true }).click()
     await page.getByRole('button', { name: /1 deneme jetonu/ }).first().click()
     await page.waitForFunction(() => window.gameState.players.find(p => p.name === 'Ayşe').boosts.length === 1)
     await page.getByRole('button', { name: 'Destekleri kapat', exact: true }).click()
     await noScroll(page, 'lobby')
     if (artifacts) await page.screenshot({ path: join(artifacts, `${slug}-lobby.png`) })
+    await pause(true)
     await capture.goto(`${base}/${slug}`)
     await capture.emulateMedia({ reducedMotion: 'reduce' })
     await capture.setViewportSize({ width: 1080, height: 1920 })
@@ -229,6 +233,8 @@ try {
     })
     assert.equal(await capture.locator('input:visible, button:visible:enabled').count(), 0)
     await noScroll(capture, 'capture lobby')
+    await pause(false)
+    holdLobby = false
     await page.reload()
     await page.waitForFunction(() => window.gameState?.self === 'Ayşe')
     await clock(10_100)
@@ -439,7 +445,6 @@ try {
     if (slug === 'bayram-ziyareti') {
       await page.getByRole('button', { name: 'Sıralamayı geç', exact: true }).click()
       await page.waitForFunction(() => !document.querySelector('.seasonal-app').classList.contains('is-revealing'))
-      for (let rank = 0; rank < 3; rank++) assert.equal(await page.locator('.seasonal-results li').nth(rank).isVisible(), true, 'podium totals remain visible and accessible')
     }
     if (slug === 'sila-yolu') {
       await page.getByRole('heading', { name: 'Hoş geldin, Ayşe!' }).waitFor()
@@ -497,15 +502,23 @@ try {
     assert.equal(await page.locator('.round-report').isVisible(), true, 'every game actually shows its truthful gap and round-derived tip')
     assert.match(await page.locator('.round-report').textContent(), /önde|geride|eşit|erken|geç|oyuncusun/)
     assert.equal(await page.locator('.round-progress').isVisible(), true, 'the device record and next goal are visible')
-    assert.match(await page.locator('.round-progress').innerText(), /Rekorun:.*\nHedef:/)
-    assert.match(await page.locator('.round-progress').innerText(), /Seri · Sen \d+ — Ömer İÜĞŞ \d+/)
+    assert.match(await page.locator('.round-progress > span').nth(0).getAttribute('aria-label'), /Rekorun:/)
+    assert.match(await page.locator('.round-progress > span').nth(1).getAttribute('aria-label'), /Hedef:/)
+    assert.match(await page.locator('.round-progress > span').nth(2).getAttribute('aria-label'), /Seri: Sen \d+, Ömer İÜĞŞ \d+/)
     const storedProgress = await page.evaluate(() => Object.fromEntries(Object.entries(localStorage).filter(([key]) => key.startsWith('seasonal-best-v1:') || key.startsWith('seasonal-series-v1:'))))
     await page.reload()
     await page.waitForFunction(() => document.querySelector('.seasonal-app')?.dataset.revealComplete === 'true')
     await page.locator('.round-progress').waitFor({ state: 'visible' })
     assert.deepEqual(await page.evaluate(() => Object.fromEntries(Object.entries(localStorage).filter(([key]) => key.startsWith('seasonal-best-v1:') || key.startsWith('seasonal-series-v1:')))), storedProgress, 'reloading results does not add another series win')
-    assert.equal((await resultRows()).length, await page.evaluate(() => window.gameState.players.length), 'the completed default result shows every row, not just the revealed subset')
-    await collectPortraitCheck(async () => assert.deepEqual((await resultRows()).filter(row => !row.full || !row.contentFull), [], `${slug}: every default-roster result row and its score components are fully visible`))
+    assert.equal(await page.locator('.results-ranking').isVisible(), false, 'default results leave the winner scene unobstructed')
+    assert.equal((await resultRows()).length, 1, 'default results show only the own result')
+    await noScroll(page, 'results')
+    if (artifacts) await page.screenshot({ path: join(artifacts, `${slug}-results-scene.png`) })
+    await page.getByRole('button', { name: 'Puanları gör', exact: true }).click()
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+    assert.equal((await resultRows()).length, await page.evaluate(() => window.gameState.players.length), 'a tap reveals every result, not just the revealed subset')
+    await collectPortraitCheck(async () => assert.deepEqual((await resultRows()).filter(row => !row.full || !row.contentFull), [], `${slug}: every opened default-roster row and its score components are fully visible`))
+    await iftarParts()
     assert.ok((await page.locator('.seasonal-results').innerText()).includes('Ömer İÜĞŞ'), 'the entered Turkish name is preserved in results')
     await noScroll(page, 'results')
     await noScroll(capture, 'capture results')
@@ -516,6 +529,7 @@ try {
       await capture.screenshot({ path: join(artifacts, `${slug}-results-capture.png`) })
       await page.bringToFront()
     }
+    await page.getByRole('button', { name: 'Diğer', exact: true }).click()
     await page.getByRole('button', { name: 'Davet et', exact: true }).click()
     await page.evaluate(() => { Object.defineProperty(navigator.clipboard, 'writeText', { value: async text => { window.copiedChallenge = text }, configurable: true }) })
     await page.getByRole('button', { name: 'Rekorumu geç', exact: true }).click()
@@ -549,6 +563,7 @@ try {
     const preservedBest = await page.evaluate(() => Object.fromEntries(Object.entries(localStorage).filter(([key]) => key.startsWith('seasonal-best-v1:'))))
     assert.deepEqual(preservedBest, Object.fromEntries(Object.entries(storedProgress).filter(([key]) => key.startsWith('seasonal-best-v1:'))), 'an idle loss does not replace the real best used by record challenges')
     await pause(false)
+    await page.getByRole('button', { name: 'Diğer', exact: true }).click()
     await page.getByRole('button', { name: 'Özel oda oluştur', exact: true }).click()
     await page.waitForURL(/[?&]room=[a-f0-9]{16}/)
     await page.getByLabel('Adın', { exact: true }).waitFor()
@@ -572,7 +587,7 @@ try {
       })))
     }, ['Ada', 'Bora', 'Cem', 'Deniz', 'Ece', 'Efe', 'Elif', 'Emir', 'Esra', 'Hale', 'İpek', 'Lale', 'Mert', 'Naz', 'Oya', 'Pelin', 'Selin', 'Umut', 'Yağmur'].slice(0, capacity - 1))
     await page.getByLabel('Adın', { exact: true }).fill('Zühal İÖÜĞŞ')
-    await page.locator('.seasonal-join button').click()
+    await page.locator('.seasonal-join button[type=submit]').click()
     await page.waitForFunction(count => window.gameState?.self === 'Zühal İÖÜĞŞ' && window.gameState.count === count, capacity)
     await clock(10_100)
     await page.waitForFunction(() => window.gameState?.phase === 'playing')
@@ -581,6 +596,9 @@ try {
     await page.locator('.seasonal-results').waitFor({ state: 'visible' })
     await page.waitForFunction(() => document.querySelector('.seasonal-app').dataset.revealComplete === 'true')
     assert.equal(await page.locator('.invitation').isVisible(), false, 'the invitation greeting must not cover the results heading')
+    assert.equal((await resultRows()).length, 1, 'even a full room keeps the default scene clear')
+    await checkpoint('maximum-capacity-results-scene')
+    await page.getByRole('button', { name: 'Puanları gör', exact: true }).click()
     assert.equal(await page.locator('.seasonal-results li').count(), capacity)
     assert.equal(await page.evaluate(() => window.gameState.players.at(-1).name), 'Zühal İÖÜĞŞ', 'the capacity test puts the own player last, not conveniently near the top')
     assert.equal((await resultRows()).find(row => row.self)?.full, true, `${slug}: own last-place row is fully visible at maximum capacity`)
@@ -607,7 +625,7 @@ try {
     })
     await fallback.goto(`${base}/${slug}/play`)
     await fallback.getByRole('heading', { name: '3B görünüm açılamadı', exact: true }).waitFor()
-    assert.equal(await fallback.locator('.seasonal-join button').isDisabled(), true)
+    assert.equal(await fallback.locator('.seasonal-join button[type=submit]').isDisabled(), true)
     await noScroll(fallback, 'WebGL unavailable')
     await context.close(); await otherContext.close()
   }

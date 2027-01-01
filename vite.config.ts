@@ -10,15 +10,22 @@ for (const slug of slugs) {
 
 function localRoutes(server: ViteDevServer | PreviewServer) {
   const routes = new Set(slugs.flatMap(slug => [`/${slug}`, `/${slug}/studio`, `/${slug}/play`]))
-  server.middlewares.use((req, _res, next) => {
+  server.middlewares.use((req, res, next) => {
     const path = req.url?.split('?', 1)[0]
-    if (path && routes.has(path)) req.url = '/index.html'
+    if (path === '/play') {
+      res.writeHead(302, { Location: `/${slugs[0]}/play` + req.url!.slice(path.length) }).end()
+      return
+    }
+    if (path === '/') req.url = '/home.html'
+    else if (path === '/home.html') { res.writeHead(404).end(); return }
+    else if (path && routes.has(path)) req.url = '/index.html'
     next()
   })
 }
 
 export default defineConfig(({ mode }) => ({
   appType: 'mpa',
+  build: { rollupOptions: { input: { scene: 'index.html', home: 'home.html' } } },
   plugins: mode === 'hosted' ? [{
     name: 'exclude-studio',
     transformIndexHtml: {

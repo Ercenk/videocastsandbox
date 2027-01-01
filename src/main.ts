@@ -3,11 +3,12 @@ import './style.css'
 import {
   Activity, ArrowRight, ArrowUpRight, AtSign, Dices, Eye, Gift, RotateCcw, Send, X,
   Scan, SendHorizontal, SlidersHorizontal, UserRoundPlus, UsersRound, VolumeX,
-  Volume2, createIcons, createElement,
+  Volume2, House, createIcons, createElement,
 } from 'lucide'
 import type { Command, GameClient, Message, Snapshot, PlayCommand } from './protocol.ts'
 import { slugs } from '../games/registry.ts'
 import playHTML from './play.html?raw'
+import { placeIndicator, showAvailablePlaces, watchAvailability } from './availability-client.ts'
 
 const $ = <T extends HTMLElement = HTMLElement>(selector: string) => document.querySelector<T>(selector)!
 const hosted = import.meta.env.MODE === 'hosted'
@@ -26,6 +27,7 @@ document.title = `${game.meta.brand} · ${game.meta.title}`
 $<HTMLLinkElement>('link[rel=icon]').href = game.icon
 $('#scene').setAttribute('aria-label', game.meta.title)
 let socket: WebSocket
+let quotaRefused: (() => void) | undefined
 
 function send(command: Command | PlayCommand) {
   if (socket.readyState !== WebSocket.OPEN) {
@@ -73,6 +75,10 @@ function studio() {
 function playtest() {
   document.body.className = 'play'
   $('main').insertAdjacentHTML('beforeend', playHTML)
+  const home = document.createElement('a')
+  home.href = '/'; home.className = 'pool-home'; home.setAttribute('aria-label', 'Oyunlara dön')
+  home.append(createElement(House))
+  $('.live-bar').append(home)
   $<HTMLMetaElement>('meta[name="viewport"]').content += ', viewport-fit=cover, interactive-widget=resizes-content'
   const handle = $<HTMLInputElement>('#handle')
   const phrase = $<HTMLInputElement>('#phrase')
@@ -81,9 +87,21 @@ function playtest() {
   $('#join button span').textContent = join.button
   $('#join em').textContent = phrase.placeholder = join.word
   phrase.maxLength = join.word.length
+  const places = placeIndicator(true)
+  $('#join').prepend(places)
+  let awaitingPlace = false
+  const availability = watchAvailability(values => {
+    const value = values?.find(value => value.slug === slug)
+    showAvailablePlaces(places, value)
+    if (awaitingPlace && value && value.taken < value.quota && !$('#join').hidden && socket?.readyState === WebSocket.OPEN) {
+      $<HTMLFormElement>('#join').requestSubmit()
+    }
+  })
+  quotaRefused = () => { awaitingPlace = true; void availability.refresh() }
   $('#feed').setAttribute('aria-label', join.chat)
   $('#join').onsubmit = e => {
     e.preventDefault()
+    awaitingPlace = false
     if (phrase.value.trim().toLowerCase() !== join.word.toLowerCase()) {
       $('#error').textContent = `Type ${join.word} to enter.`
       phrase.focus()
@@ -208,6 +226,7 @@ function connect() {
     const message: Message = JSON.parse(event.data)
     if (message.type === 'error') {
       if (!capture) $('#error').textContent = message.message
+      if (play && 'code' in message && message.code === 'quota-full') quotaRefused?.()
       return
     }
     if (!capture) {

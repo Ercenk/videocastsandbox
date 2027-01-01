@@ -31,7 +31,9 @@ money, or real gifting.
 These examples use Pool. Each entry in
 `games/registry.ts` gets `/<slug>`, `/<slug>/play` and `/<slug>/party` with the
 same `?capture` / `?play` split. Unknown games have no room. After Access checks,
-`/` and `/play` redirect to the first registered game (currently `/pool` and
+in the next local-only version, authenticated `/` serves the illustrated game
+home page. The released root redirect is superseded only after an authorized
+update; `/play` still redirects to the first registered game's `/play` (currently
 `/pool/play`) with HTTP 302 and the original query. The unscoped hosted `/party`
 socket is not accepted. Keep `/<slug>/studio` on loopback only.
 
@@ -83,6 +85,96 @@ flows. Do not mark real-phone, real-player or cultural/legal acceptance complete
 from these automated checks.
 
 ## Operator setup
+
+### Seasonal record volume · next local-only version
+
+Listing defaults on after a visible pre-round notice with one-tap off; the device
+remembers the choice. Returning aliases see the notice once before listing too.
+The list screen removes only exact entries proven to belong to the connected
+participant. Ownership receipts are transient, not stored identifiers. Restart,
+room transfer or backup restoration may leave older entries that cannot be
+authenticated by name alone; the UI explains this. The explicit operator command
+below is separate, operator-authorized name removal. The phone/quiet-room hold
+has been lifted for this pre-beta; review, an explicit commit/push go-ahead and
+green CI are still required. The user runs the release, not an agent.
+
+This section describes the separately approved follow-up in
+[#14](https://github.com/Ercenk/videocastsandbox/issues/14), **not** the January 1
+live image. Do not recreate live rooms until its release timing is approved.
+The next Compose definition adds only the `seasonal-records` named volume at
+`/data` and `SUNDOWN_RECORDS_FILE=/data/records.json`; the root filesystem remains
+read-only. It does not change Access, the playtest flag or other environment
+values. One process writes atomic replacements; do not scale replicas.
+
+The pending Compose file accepts `SUNDOWN_IMAGE` as an exact image digest,
+falling back to `sundown-rooftop:local` with local build retained. The existing
+guarded update script still uses that unset/default local-build path.
+A digest-selected operator release must not rebuild or retag the reference.
+Image rollback selects the previous verified digest and preserves the dedicated
+volume; never use a volume-deleting teardown. Release ownership and timing
+must be confirmed before any host update, restart or recreate.
+
+After selecting the approved next image, initialize the dedicated volume with
+one idempotent command before starting that version. Docker creates the named
+volume if missing. The helper changes only its directory ownership, drops to
+node, and never overwrites an existing file, even corrupt data. An existing
+file is reported as unchanged, not as healthy. Do not run this against the
+CI-only image that still contains the earlier released application.
+
+```sh
+docker run --rm --network none --read-only --user 0 \
+  --mount type=volume,src=sundown-rooftop_seasonal-records,dst=/data \
+  --entrypoint node "${SUNDOWN_IMAGE:?Set the approved next image digest}" \
+  --input-type=module -e 'import { chownSync } from "node:fs";
+    import { spawnSync } from "node:child_process";
+    chownSync("/data",1000,1000); process.setgid(1000); process.setuid(1000);
+    const r=spawnSync(process.execPath,["server/records.ts","init","/data/records.json"],{stdio:"inherit"});
+    if(r.error) throw r.error; process.exit(r.status ?? 1);'
+```
+
+Storage is at most 1 MiB and 5,000 daily best rows. Only disclosed, enabled
+finished human results are written. The current Türkiye week is retained;
+Monday midnight clears obsolete entries even with no active rooms. Missing,
+invalid, full or unwritable files never stop games, but the list explicitly
+says unavailable. Repair or restore the file deliberately; do not delete it
+to hide an error. Logs report only a generic storage failure, not result names.
+
+For a private backup, save a complete atomic file outside this public checkout.
+Never attach a backup to an issue or commit it:
+
+```sh
+docker run --rm --network none --read-only \
+  --mount type=volume,src=sundown-rooftop_seasonal-records,dst=/data,readonly \
+  sundown-rooftop:local node -e \
+  "process.stdout.write(require('fs').readFileSync('/data/records.json'))" \
+  > /absolute/private-backup/records.json
+```
+
+Backups contain chosen names, so keep them private and delete them when their
+week is no longer eligible. Restore only a valid version-1 backup of the current
+week while the service is stopped, preserving runtime-user ownership. Never
+copy over the file while an operator deletion or another writer is active.
+Image-only rollback leaves this volume intact; an older image ignores it.
+Do not use `docker compose down -v` or remove the volume during rollback.
+
+To remove all current entries for one chosen name in one game, wait for a quiet
+moment, stop the service, and run the following using the compatible next image.
+This restart clears in-memory rooms, so coordinate it like a deployment:
+
+```sh
+docker compose stop scene
+docker run --rm --network none --read-only \
+  --mount type=volume,src=sundown-rooftop_seasonal-records,dst=/data \
+  sundown-rooftop:local node server/records.ts remove \
+  /data/records.json sila-yolu 'Chosen name'
+docker compose up -d --no-build --pull never --wait --wait-timeout 120 scene
+```
+
+An operator removal is not a permanent identity ban: names are unverified and
+a later opted-in finished round can appear again. Offensive-name validation
+applies before admission and again before persistence. Opting out during play
+prevents that finish from being listed; opting out after results prevents future
+results, not a silent retroactive deletion.
 
 1. In Cloudflare Zero Trust, create a **self-hosted Access application** for
    `games.ercenk.com` with the path **empty**, covering the whole hostname. Create an
@@ -191,30 +283,40 @@ appropriate. Keep its whole-host Access policy and TLS verification intact.
 
 ## Update an existing checkout
 
-After a push to `main`, enter the clone on alien. Before updating a healthy
-installation, record its revision and tag the running image locally for
-[rollback](#rollback). Run these commands from the clone, not its parent:
+**Pending batch: do not run until reviewed, pushed and green in CI.** The user
+performs this release on alien. Leave `.env` unchanged; the script retains the
+existing local-build deployment path and compares its runtime hashes with the
+CI image for the same commit.
+
+First fast-forward the checkout, **then** load the new script. Running the old
+`1e124d2` script first would load its old function before updating and skip the
+record-volume initialization. After connecting, paste:
 
 ```sh
-git rev-parse HEAD
-docker compose ps
-docker image tag "$(docker compose images -q scene)" sundown-rooftop:previous
-./deploy.sh
+cd ~/projects/videocastsandbox && git pull --ff-only && bash ./deploy.sh
 ```
 
-Only replace `previous` with a **verified healthy** image. If the service is
-missing or unhealthy, stop and investigate instead of overwriting the fallback.
-The [script](deploy.sh) checks the branch, expected GitHub origin, tracked changes and ignored
-`.env`. It fetches only `origin/main`, refuses local-only commits and fast-forwards
-without resetting or stashing. It then validates Compose, rebuilds and recreates
-as needed, waits up to 120 seconds for health and prints status. It does not
-overwrite `.env` or change Access, DNS or the tunnel. Recreating the service
-ends all current playtests, so schedule updates between runs.
+The [script](deploy.sh) preflights Git, Compose, Access configuration and the
+published image. It records the running revision and preserves the actual
+healthy image with a unique rollback tag. It builds locally, compares runtime
+hashes with CI, backs up record bytes only if a file already exists, and runs
+the idempotent initializer as node before recreation. Existing files are never
+overwritten; invalid data stops the release before recreation. It then waits
+for health and verifies internal 204, unsigned HTTP/assets/socket refusal and
+writable atomic record replacements.
+
+Success ends with `Deployment successful. Live commit: ...` and the rollback
+command. A verified second run is a no-op. Unexpected state stops with a plain
+reason. Failed health restores the preserved image, keeps the volume and still
+returns failure. These local probes do not prove live Access acceptance; the
+operator performs [signed-in verification](#verify-before-broadcasting).
+The script never changes `.env`, Access, DNS or the tunnel. Recreation clears
+current rooms, which the owner accepts for this pre-beta; saved records remain.
 
 On failure, stop and inspect `git status`, `docker compose ps -a` and
-`docker compose logs --tail=50 scene`. A fast-forward is not rolled back if
-the build or health check fails. Resolve the cause and rerun `./deploy.sh`.
-`docker compose down` stops the service without deleting the shared network.
+`docker compose logs --tail=50 scene` privately. Do not discard local work,
+repair data silently or run a volume-deleting teardown. The checkout is not
+rolled back. Resolve the reported cause before retrying, or use the command below.
 
 ## Run a Pool playtest
 
@@ -276,7 +378,20 @@ others; never type personal details. Refresh to reconnect, not to rename yoursel
 
 ## Rollback
 
-There is no automatic rollback. If the build failed before recreation, check
+The pending script restores the preserved image after a failed health check.
+For a manual **image-only** rollback from the same checkout:
+
+```sh
+bash ./deploy.sh --rollback
+```
+
+It restores the recorded actual image and keeps the record volume, checkout and
+`.env`. Recheck health, Access and the restored game URLs. It cannot restore
+in-memory players. Never delete the volume, including when the old image does
+not use it yet.
+
+The following older image-only procedure remains for the previously released
+script and is superseded once the new script is installed. If the build failed before recreation, check
 `docker compose ps -a` and `docker compose images scene` first: the old service
 may still be healthy. Do not restart it merely because Git advanced.
 

@@ -4,6 +4,7 @@ import { once } from 'node:events'
 import { mkdir } from 'node:fs/promises'
 import { chromium } from 'playwright-core'
 import { portraitCheckpoint } from './mobile-layout.mjs'
+import { meta as bayramMeta } from '../games/bayram-ziyareti/shared.ts'
 
 process.env.PORTRAIT_MATRIX = '1'
 const port = Number(process.env.SESSION_TEST_PORT || 5267)
@@ -55,7 +56,7 @@ try {
     page.on('pageerror', error => errors.push(error.message))
     await page.goto(`${base}/${slug}/play${room ? `?room=${room}` : ''}`)
     await page.getByLabel('Adın', { exact: true }).fill(name)
-    await page.locator('.seasonal-join button').click()
+    await page.locator('.seasonal-join button[type=submit]').click()
     await page.waitForFunction(name => window.gameState?.self === name, name)
     return { page, context }
   }
@@ -65,21 +66,25 @@ try {
     await page.waitForFunction(() => window.gameState.players.find(p => p.name === window.gameState.self)?.acted)
   }
   const allocation = await profile('bayram-ziyareti', 'Ayşe')
-  await allocation.page.evaluate(async () => {
-    window.capacitySockets = await Promise.all(Array.from({ length: 95 }, (_, i) => new Promise((resolve, reject) => {
-      const socket = new WebSocket(`${location.origin.replace('http:', 'ws:')}/bayram-ziyareti/party?capture&room=${(i + 1).toString(16).padStart(16, '0')}`)
+  const quota = await allocation.page.evaluate(async () => (await (await fetch('/availability')).json()).games.find(game => game.slug === 'bayram-ziyareti').quota)
+  await allocation.page.evaluate(async ({ quota, word }) => {
+    window.capacitySockets = await Promise.all(Array.from({ length: quota - 1 }, (_, i) => new Promise((resolve, reject) => {
+      const socket = new WebSocket(`${location.origin.replace('http:', 'ws:')}/bayram-ziyareti/party?play&session=${crypto.randomUUID()}&room=${(i + 1).toString(16).padStart(16, '0')}`)
       socket.onerror = () => reject(Error('Capacity fixture connection failed'))
+      socket.onopen = () => socket.send(JSON.stringify({ type: 'join', name: `Deneme ${i + 1}`, text: word, listing: false }))
       socket.onmessage = event => {
         const message = JSON.parse(event.data)
         if (message.type === 'error') reject(Error(message.message))
-        else resolve(socket)
+        else if (message.self) resolve(socket)
       }
     })))
-  })
+  }, { quota, word: bayramMeta.join.word })
   const full = await allocation.context.newPage()
   await full.goto(`${base}/bayram-ziyareti/play?room=ffffffffffffffff`)
-  await full.waitForTimeout(1200)
-  assert.match(await full.locator('.seasonal-error').innerText(), /tüm odalar dolu/, 'the room-cap reason must survive the subsequent socket close')
+  await full.getByLabel('Adın', { exact: true }).fill('Fatma')
+  await full.locator('.seasonal-join button[type=submit]').click()
+  await full.waitForFunction(() => /dolu/i.test(document.querySelector('.seasonal-error').textContent))
+  assert.match(await full.locator('.seasonal-error').innerText(), /dolu/i, 'real-player quota refusal stays visible without capture-only allocation')
   await allocation.page.evaluate(() => Promise.all(window.capacitySockets.map(socket => new Promise(resolve => {
     socket.addEventListener('close', resolve, { once: true }); socket.close()
   }))))
@@ -96,6 +101,7 @@ try {
     await a.page.locator('.seasonal-results').waitFor({ state: 'visible' })
     assert.equal(await a.page.locator('.object-feedback:visible').count(), 0, 'finished-round results must clear the previous gameplay toast')
     await portraitCheckpoint(a.page, { slug, phase: 'session-results', artifacts })
+    await a.page.getByRole('button', { name: 'Diğer', exact: true }).click()
     await a.page.getByRole('button', { name: 'Deneme', exact: true }).click()
     await a.page.locator('.boost-options button').first().click()
     await a.page.waitForFunction(() => window.gameState.players.find(p => p.name === window.gameState.self)?.reservation.boosts.length === 1)

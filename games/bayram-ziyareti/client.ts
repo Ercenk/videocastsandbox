@@ -92,9 +92,9 @@ export default gameClient(meta, (root, controls) => {
     world.disk('#f5dfb8', 0, .9, 0, .35, 1.2, fountain)
     world.ball('#9ce6ed', 0, 1.75, 0, .48, .7, .48, fountain)
     const podium = world.group()
-    podium.position.z = 6
+    podium.position.z = 24
     for (const [i, x] of [-3, 0, 3].entries()) {
-      world.box(['#c782ab', '#e7ac48', '#7bafa7'][i], x, [ .4, .8, .2 ][i], 18, 2.5, [ .8, 1.6, .4 ][i], 2.3, podium)
+      world.box(['#c782ab', '#e7ac48', '#7bafa7'][i], x, [ .4, .8, .2 ][i], 0, 2.5, [ .8, 1.6, .4 ][i], 2.3, podium)
     }
     world.bake(podium)
     const stall = world.group(); stall.position.set(6, 0, 30)
@@ -166,8 +166,6 @@ export default gameClient(meta, (root, controls) => {
     const elderPose = doorway.elder.position.clone()
     const trayPose = doorway.tray.position.clone()
     const teaPose = doorway.teaGlass.position.clone()
-    const armPose = doorway.arm.position.clone()
-    const armScale = doorway.arm.scale.clone()
     const bagPose = doorway.bag.position.clone()
     const carPose = car.position.clone()
     world.frame((time, dt) => {
@@ -192,24 +190,29 @@ export default gameClient(meta, (root, controls) => {
         doorway.elder.position.copy(elderPose)
         doorway.tray.position.copy(trayPose)
         doorway.teaGlass.position.copy(teaPose)
-        doorway.arm.position.copy(armPose)
-        doorway.arm.scale.copy(armScale)
         doorway.bag.position.copy(bagPose)
         car.position.copy(carPose)
         if (phoneLayout) {
           world.place(car, 82, (height - 88 - safeBottom) / height * 100)
           world.place(doorway.elder, 42, 64)
-          world.place(doorway.tray, 25, (height - 152 - safeBottom) / height * 100)
+          world.place(doorway.tray, 72, (height - 152 - safeBottom) / height * 100)
           world.place(doorway.teaGlass, 78, (height - 152 - safeBottom) / height * 100)
           world.place(doorway.bag, 80, (height - 105 - safeBottom) / height * 100)
-          doorway.arm.scale.x = 2.3
-          world.place(doorway.arm, 55, (height * .53 + safeTop * .2 - safeBottom * .5) / height * 100)
         }
       }
       doorway.group.position.z = 0
       doorway.group.visible = doorOpen
       town.visible = !doorOpen
       podium.visible = state?.phase === 'results'
+      const phoneResults = phoneLayout && state?.phase === 'results'
+      podium.scale.setScalar(phoneResults ? 1.6 : 1)
+      if (phoneResults) {
+        const results = root.parentElement?.querySelector('.seasonal-results')
+        const top = results?.querySelector('.results-own')?.getBoundingClientRect().bottom ?? 150
+        const bottom = results?.querySelector('.results-view-actions')?.getBoundingClientRect().top ?? height - 180
+        world.place(podium, 50, Math.min(bottom - 20, (top + bottom) / 2 + 40) / height * 100)
+      } else podium.position.set(0, 0, 24)
+      houses.forEach(({ h }) => { h.visible = !phoneResults })
       stall.visible = !doorOpen
       stall.position.x = state?.phase === 'results' ? 10 : 6
       car.visible = !doorOpen && !ride.hidden
@@ -217,12 +220,15 @@ export default gameClient(meta, (root, controls) => {
         const { person, label, halo, crown, anchor } = walkers[i]
         const player = state?.players[i]
         halo.visible = player?.name === controls?.self()
-        crown.visible = !!player && player.name === leader && state?.phase === 'playing'
+        crown.visible = !!player && (player.name === leader && state?.phase === 'playing' || phoneResults && i === 0)
         anchor.position.y = (crown.visible ? 3.9 : 3.25) / 1.35
         label.dataset.leader = String(crown.visible)
         label.dataset.player = player?.name ?? ''
         label.setAttribute('aria-label', `${player?.name ?? ''}${crown.visible ? ' · Canlı sıralamanın lideri' : ''}`)
-        person.visible = !doorOpen && (!!player || !state?.players.length && i < 5)
+        person.visible = !doorOpen && (!phoneResults || i < 3) && (!!player || !state?.players.length && i < 5)
+        person.scale.setScalar(phoneResults ? 2.2 : 1.35)
+        if (phoneResults && i < 3) label.dataset.podiumRank = String(i + 1)
+        else delete label.dataset.podiumRank
         label.hidden = !person.visible || !player || !!(player.bot && state?.phase === 'playing'
           && player.home >= 0 && state.players.some((other, j) => j < i && other.home === player.home && other.walkingUntil <= elapsed))
         if (!person.visible) continue
@@ -249,6 +255,12 @@ export default gameClient(meta, (root, controls) => {
           walking = player.home >= 0 && t < 1
         }
         person.position.set(x, lift + (walking ? Math.abs(Math.sin(time * 10 + i)) * .16 : Math.sin(time * 2 + i) * .025), z)
+        if (phoneResults && i < 3) {
+          podium.localToWorld(labelPoint.set([0, -3, 3][i], [1.6, .8, .4][i], 0))
+          person.position.y = labelPoint.y
+          labelPoint.project(world.camera)
+          world.place(person, (labelPoint.x + 1) * 50, (1 - labelPoint.y) * 50)
+        }
         if (phoneLayout && state?.phase !== 'results') {
           let screenX = 22 + i % 4 * 15, screenY = height - 100 - Math.floor(i / 4) * 10
           if (state?.phase === 'playing' && player) {
@@ -269,7 +281,7 @@ export default gameClient(meta, (root, controls) => {
           world.place(person, screenX, screenY / height * 100)
         }
         person.rotation.z = walking ? Math.sin(time * 10 + i) * .07 : 0
-        if (player) { setText(label, player.name !== 'Sen' && player.name === controls?.self() ? `${player.name} · Sen` : player.name); label.classList.toggle('self-marker', player.name === controls?.self()) }
+        if (player) { setText(label, phoneResults ? `${i + 1}. ${player.name}` : player.name !== 'Sen' && player.name === controls?.self() ? `${player.name} · Sen` : player.name); label.classList.toggle('self-marker', player.name === controls?.self()) }
       }
       if (phoneLayout && state?.phase === 'playing' && !doorOpen) {
         // Measure after the shared renderer has projected and separated the name labels.
@@ -320,17 +332,15 @@ export default gameClient(meta, (root, controls) => {
         })
       }
       if (doorOpen) {
-        doorway.elder.rotation.z = Math.sin(time * 1.6) * .025
-        doorway.hand.position.y = 1.1 + Math.sin(time * 2) * .07 + doorway.finger * 3.4
-        doorway.hand.position.x = 2.1 + doorway.finger * -1.6
-        doorway.hand.position.z = 8
-        if (phoneLayout) {
-          doorway.hand.position.y = 1.1
-          world.place(doorway.hand, 70, (height * .52 + safeTop * .2 - safeBottom * .5) / height * 100)
-          doorway.hand.position.x -= doorway.finger * .8
-          doorway.hand.position.y += Math.sin(time * 2) * .07 + doorway.finger * 1.7
-        }
-        doorway.hand.rotation.z = -.25 + doorway.finger * .7
+        doorway.elder.rotation.z = 0
+        doorway.hand.getWorldPosition(labelPoint)
+        doorway.group.worldToLocal(labelPoint)
+        doorway.playerHand.position.copy(labelPoint)
+        doorway.playerHand.position.x += .5 - doorway.finger * 1.6
+        doorway.playerHand.position.y += -.6 + doorway.finger * 3.4
+        doorway.playerHand.position.z += .75
+        doorway.playerHand.rotation.z = -.25 + doorway.finger * .7
+        doorway.playerHand.visible = doorway.gesturing
       }
       doorway.sweets.forEach((sweet, i) => {
         sweet.visible = reward > time && !world.reducedMotion
@@ -366,6 +376,7 @@ export default gameClient(meta, (root, controls) => {
       const playing = state.phase === 'playing'
       const walking = !!p && p.home >= 0 && elapsed < p.walkingUntil
       doorTarget = p?.home ?? -1
+      const arrived = !doorOpen && playing && doorTarget >= 0 && !walking
       doorOpen = playing && doorTarget >= 0 && !walking
       score.hidden = doorOpen
       doorway.ui.hidden = !doorOpen
@@ -387,6 +398,13 @@ export default gameClient(meta, (root, controls) => {
         if (doorOpen) {
           const elder = elders[homes[p.home].elder]
           setText(doorway.title, elder.name); doorway.title.setAttribute('aria-description', elder.line)
+          if (arrived) {
+            const feedback = layoutRoot.querySelector<HTMLElement>('.object-feedback')
+            if (feedback?.textContent === 'Kapıya gidiyorsun!') {
+              feedback.hidden = true
+              layoutRoot.classList.remove('has-feedback')
+            }
+          }
           doorway.gestures = p.gestures
           doorway.handTarget.dataset.home = doorway.heart.dataset.home = doorway.complete.dataset.home = String(p.home)
           doorway.handTarget.disabled = doorway.heart.disabled = p.gestures.length >= 2 || !!controls?.capture
@@ -437,17 +455,17 @@ function buildDoorway(world: World, root: HTMLElement, send: (action: Record<str
     world.disk('#b7675f', x, -3.8, 5, 1.1, 2, g)
     for (let i = 0; i < 5; i++) world.ball('#69a477', x + Math.sin(i) * .6, -2.7 + i * .3, 5 + Math.cos(i) * .3, .7, .8, .5, g)
   }
-  const elder = world.person(0, true, g); elder.scale.setScalar(3.9); elder.position.set(-1, -5, 4)
+  const elder = world.person(0, true, g, true); elder.name = 'bayram-elder'
+  elder.scale.setScalar(3.9); elder.position.set(-1, -5, 4)
   const bag = world.group(g); bag.position.set(4.8, -3.4, 10)
   world.ball('#bd7255', 0, 0, 0, 1.2, 1.5, 1, bag)
   world.disk('#f0d399', 0, 1.5, 0, .7, .3, bag)
-  const hand = world.group(g)
-  hand.position.set(2.1, 1.1, 8)
-  const arm = world.ball('#a85168', 1.4, .3, 6.2, .75, .7, 1.9, g); arm.rotation.y = .3
-  world.ball('#f4bf96', 0, 0, 0, .88, .75, .35, hand)
-  world.ball('#f4bf96', -.7, .25, 0, .34, .6, .28, hand).rotation.z = .5
-  for (let i = 0; i < 4; i++) world.ball('#f4bf96', -.48 + i * .31, .75 + (i % 3) * .07, 0, .17, .55, .19, hand)
-  const tray = world.group(g); tray.position.set(-3.8, -1.9, 9)
+  const hand = elder.getObjectByName('elder-offered-hand')!
+  const playerHand = world.group(g); playerHand.name = 'player-right-hand'; playerHand.visible = false
+  world.ball('#f4bf96', 0, 0, 0, .55, .24, .65, playerHand)
+  world.ball('#f4bf96', -.52, -.04, -.05, .23, .19, .38, playerHand).rotation.y = -.4
+  for (let i = 0; i < 4; i++) world.ball('#f4bf96', -.36 + i * .24, -.03, -.68, .13, .16, .38, playerHand)
+  const tray = world.group(g); tray.position.set(4.2, -1.9, 9)
   world.disk('#aa6a43', 0, -.3, 0, .2, 2.8, tray)
   world.disk('#ffd379', 0, 1.1, 0, 1.7, .17, tray)
   for (let i = 0; i < 8; i++) {
@@ -475,22 +493,23 @@ function buildDoorway(world: World, root: HTMLElement, send: (action: Record<str
   }, 'hand-target')
   handTarget.innerHTML = '<svg class="greeting-ring" viewBox="0 0 100 100" aria-hidden="true"><circle class="greeting-track" cx="50" cy="50" r="44"/><circle class="greeting-progress" cx="50" cy="50" r="44"/></svg>'
   const handProgress = handTarget.querySelector<SVGCircleElement>('.greeting-progress')!
-  const heart = world.target(elder, 'Kalpten selamla', () => {
+  const heartAnchor = world.group(elder); heartAnchor.position.set(.88, 1.8, .2)
+  const heart = world.target(heartAnchor, 'Kalpten selamla', () => {
     if (result.gestures.length && result.gestures[0] !== 'heart') {
       explain(heart, 'İlk selamını elinle verdin. İkinci selam için ele dokun; aşağı kaydırdıysan yukarı da kaydırabilirsin.')
       return
     }
     send({ kind: 'greet', gesture: 'heart' })
-  }, 'heart-target', 6.2)
+  }, 'heart-target')
   heart.innerHTML = '<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 55C-12 30 5-7 32 17 58-7 77 30 32 55" fill="#ec7a8c" stroke="#fff1d2" stroke-width="4"/></svg>'
   const tea = world.target(teaGlass, 'Çaya kal · +4 sn / +3 şeker', () => send({ kind: 'tea', value: true }), 'tea-target', .8)
   const complete = world.target(tray, 'Ziyareti tamamla', () => send({ kind: 'complete' }), 'tray-target', 1.1)
   ui.append(bubble, timer)
   root.append(ui)
   handTarget.hidden = heart.hidden = tea.hidden = complete.hidden = true
-  const result = { group: g, elder, hand, arm, tray, teaGlass, bag, sweets, ui, title, timer, handTarget, handProgress, heart, tea, complete, gestures: [] as string[], finger: 0 }
+  const result = { group: g, elder, hand, playerHand, tray, teaGlass, bag, sweets, ui, title, timer, handTarget, handProgress, heart, tea, complete, gestures: [] as string[], finger: 0, gesturing: false }
   let downY: number | undefined
-  handTarget.onpointerdown = event => { downY = event.clientY; dragged = false; handTarget.setPointerCapture(event.pointerId) }
+  handTarget.onpointerdown = event => { downY = event.clientY; dragged = false; result.gesturing = true; handTarget.setPointerCapture(event.pointerId) }
   handTarget.onpointermove = event => {
     if (downY !== undefined) result.finger = Math.max(-1, Math.min(1, (downY - event.clientY) / 100))
   }
@@ -505,8 +524,8 @@ function buildDoorway(world: World, root: HTMLElement, send: (action: Record<str
         send({ kind: 'greet', gesture: first === 'tap' || first === 'heart' ? first : direction })
       }
     }
-    downY = undefined; result.finger = 0
+    downY = undefined; result.finger = 0; result.gesturing = false
   }
-  handTarget.onpointercancel = () => { downY = undefined; result.finger = 0; dragged = false }
+  handTarget.onpointercancel = () => { downY = undefined; result.finger = 0; dragged = false; result.gesturing = false }
   return result
 }

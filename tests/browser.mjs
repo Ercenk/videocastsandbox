@@ -27,7 +27,8 @@ try {
     page.on('pageerror', e => errors.push(e.message))
     page.setDefaultTimeout(10000)
   }
-  await studio.goto(url)
+  await studio.goto(url + '/play')
+  assert.equal(studio.url(), url + '/pool/play')
   await studio.getByText('Connected', { exact: true }).waitFor()
   assert.equal((await studio.request.get(url + '/missing/studio')).status(), 404)
   assert.equal(await studio.locator('#capture-link').getAttribute('href'), '/pool')

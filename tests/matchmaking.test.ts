@@ -9,9 +9,10 @@ function setup(t: TestContext, limit = 96) {
   let now = 1
   t.mock.method(Date, 'now', () => now)
   assert.equal(typeof sessions.RoomDirectory, 'function', 'shared room directory exists')
-  const directory = new sessions.RoomDirectory(new Map([['iftar', iftar], ['sila', sila]]), limit)
+  const directory = new sessions.RoomDirectory(new Map([['iftar-sofrasi', iftar], ['sila-yolu', sila]]), limit)
   t.after(() => directory.stop())
-  const connect = (id: string | null, room = '', slug = 'iftar') => directory.connect(slug, room, id, () => {}, now)
+  const connect = (id: string | null, room = '', slug = 'iftar') =>
+    directory.connect(slug === 'iftar' ? 'iftar-sofrasi' : 'sila-yolu', room, id, () => {}, now)
   return { directory, connect, advance: (value: number) => { now = value }, now: () => now }
 }
 
@@ -110,6 +111,8 @@ test('default capture pins an active round while scoped and cross-game captures 
   const capture = connect(null)
   assert.equal(capture.current, a.current)
   assert.throws(() => capture.receive(join('Elif'), 10_002), /salt okunur/)
+  assert.throws(() => connect(null, 'aaaaaaaaaaaaaaaa'), /oda/i)
+  connect('private-owner', 'aaaaaaaaaaaaaaaa').receive(join('Elif'), 10_001)
   const scoped = connect(null, 'aaaaaaaaaaaaaaaa')
   assert.notEqual(scoped.current, capture.current)
   const road = connect('a', '', 'sila')

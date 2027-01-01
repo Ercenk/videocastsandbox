@@ -11,6 +11,7 @@ import { Playtest } from './play.ts'
 import { roomClock } from './scene.ts'
 import { RoomDirectory, roomKey } from './sessions.ts'
 import { seasonalSocket } from './seasonal-socket.ts'
+import { RecordStore } from './records.ts'
 
 const mime = new Map([
   ['.html', 'text/html; charset=utf-8'], ['.js', 'text/javascript; charset=utf-8'],
@@ -24,7 +25,7 @@ function readScene() {
     const root = join('dist-hosted', dir)
     for (const file of readdirSync(root, { withFileTypes: true })) {
       if (!file.isFile() || !mime.has(extname(file.name))) continue
-      if (dir === '/' && file.name !== 'index.html' && !file.name.endsWith('.svg')) continue
+      if (dir === '/' && !['index.html', 'home.html'].includes(file.name) && !file.name.endsWith('.svg')) continue
       assets.set(dir + file.name, readFileSync(join(root, file.name)))
     }
   }
@@ -59,7 +60,8 @@ export function createHostedServer(
   const first = registry.keys().next().value
   if (!first) throw new Error('Register at least one game.')
   const parties = new Map(Array.from(registry).filter(([, game]) => !game.meta.direct).map(([slug, game]) => [`/${slug}`, hostedParty(game)]))
-  const seasonal = new RoomDirectory(registry)
+  const records = new RecordStore(env.SUNDOWN_RECORDS_FILE)
+  const seasonal = new RoomDirectory(registry, undefined, records)
   function resolveParty(path: string, value: string | null) {
     const room = roomKey(value)
     const game = registry.get(path.slice(1))
@@ -97,12 +99,16 @@ export function createHostedServer(
     const play = enabled && (path === '/play' || (path.endsWith('/play') && registry.has(path.slice(1, -5))))
     if (!await authorize(req, play)) return res.writeHead(403).end()
     if (req.method !== 'GET' && req.method !== 'HEAD') return res.writeHead(405, { Allow: 'GET, HEAD' }).end()
-    if (path === '/' || path === '/play') {
-      const target = path === '/' ? `/${first}` : `/${first}/play`
-      return res.writeHead(302, { Location: target + url.slice(path.length) }).end()
+    if (path === '/availability') {
+      const data = Buffer.from(JSON.stringify(seasonal.availability()))
+      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Content-Length': data.length })
+      return res.end(req.method === 'HEAD' ? undefined : data)
     }
-    if (path === '/index.html') return res.writeHead(404).end()
-    const name = registry.has(path.slice(1)) || play ? '/index.html' : path
+    if (path === '/play') {
+      return res.writeHead(302, { Location: `/${first}/play` + url.slice(path.length) }).end()
+    }
+    if (path === '/index.html' || path === '/home.html') return res.writeHead(404).end()
+    const name = path === '/' ? '/home.html' : registry.has(path.slice(1)) || play ? '/index.html' : path
     const data = assets.get(name)
     const type = mime.get(extname(name))
     if (!data || !type) return res.writeHead(404).end()
@@ -113,6 +119,7 @@ export function createHostedServer(
   const sockets = new WebSocketServer({ noServer: true, maxPayload: 8192 })
   server.once('close', () => {
     seasonal.stop()
+    records.stop()
     for (const session of parties.values()) session.stop()
     sockets.close()
   })
@@ -179,7 +186,8 @@ export function createHostedServer(
         if (at >= until) return expire()
         if (room.expire(at)) broadcast(at)
         try {
-          if (party.receive(id, binary ? null : data.toString(), at)) broadcast(at)
+          const command = party.command(id, binary ? null : data.toString(), at)
+          if (seasonal.receive(gamePath!.slice(1), party, id, command, at)) broadcast(at)
         } catch (error) {
           if (!(error instanceof SyntaxError || error instanceof InputError)) {
             if (!room.abort) throw error
@@ -190,7 +198,8 @@ export function createHostedServer(
             return
           }
           const direct = !!registry.get(gamePath!.slice(1))?.meta.direct
-          send({ type: 'error', message: error instanceof InputError ? error.message : direct ? 'Geçersiz veri.' : 'Invalid JSON.' })
+          send({ type: 'error', message: error instanceof InputError ? error.message : direct ? 'Geçersiz veri.' : 'Invalid JSON.',
+            ...(error instanceof InputError && error.code ? { code: error.code } : {}) })
         }
       })
     })

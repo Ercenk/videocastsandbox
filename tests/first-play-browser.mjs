@@ -137,7 +137,7 @@ try {
       return
     }
     await page.getByLabel('Adın', { exact: true }).fill('İlk Oyuncu')
-    await page.locator('.seasonal-join button').click()
+    await page.locator('.seasonal-join button[type=submit]').click()
     await page.waitForFunction(() => window.gameState?.self === 'İlk Oyuncu')
     await checkpoint('lobby')
     assert.equal(await page.locator('.round-goal').isVisible(), true, `${slug}: the goal is visible before a round`)

@@ -2,7 +2,7 @@ FROM node:24-bookworm-slim AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --ignore-scripts --no-audit --no-fund
-COPY index.html tsconfig.json vite.config.ts ./
+COPY index.html home.html tsconfig.json vite.config.ts ./
 COPY src ./src
 COPY server ./server
 COPY games ./games
@@ -25,12 +25,16 @@ RUN npm ci --omit=dev --ignore-scripts --no-audit --no-fund
 
 FROM node:24-bookworm-slim
 WORKDIR /app
+ARG VCS_REF
+LABEL org.opencontainers.image.revision=$VCS_REF
+LABEL org.opencontainers.image.source="https://github.com/Ercenk/videocastsandbox"
 ENV NODE_ENV=production
 COPY --from=runtime-deps /app/node_modules ./node_modules
 COPY --from=build /app/dist-hosted ./dist-hosted
 COPY package.json ./
 COPY src/protocol.ts ./src/protocol.ts
 COPY src/seasonal.ts ./src/seasonal.ts
+COPY src/seasonal-records.ts ./src/seasonal-records.ts
 COPY --from=build /app/runtime-games ./games
 COPY --from=build /app/server ./server
 USER node

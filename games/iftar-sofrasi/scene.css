@@ -79,7 +79,10 @@
   font-size: clamp(10px, 2.6cqw, 25px);
   font-weight: 800;
   color: #fff3d6;
-  text-shadow: 0 2px 3px #3a203b, 0 0 10px #3a203b;
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: #422d46;
+  text-shadow: none;
   white-space: nowrap;
   pointer-events: none;
 }
@@ -123,9 +126,9 @@
   font-size: clamp(9px, 2.4cqw, 23px);
 }
 .iftar-sofrasi .stove-expiry {
-  background: none;
+  background: #422d46;
   color: #fff2cf;
-  padding: 0;
+  padding: 1px 4px;
   box-shadow: none;
   font-size: clamp(8px, 2.1cqw, 20px);
   text-shadow: 0 2px 4px #402238;
@@ -236,8 +239,8 @@
   font-size: clamp(12px, 3cqw, 28px);
 }
 .iftar-sofrasi .banquet-welcome { display: none; position: absolute; z-index: 3; top: 27%; left: 5%; right: 5%; text-align: center; color: #fff3cc; text-shadow: 0 2px 6px #5a284b }
-.iftar-sofrasi .banquet-welcome h2 { font-size: clamp(26px,7cqw,65px); margin: 0 }
-.iftar-sofrasi .banquet-welcome p { margin: 6px 0 0; font-weight: 700 }
+.iftar-sofrasi .banquet-welcome h2 { display: inline-block; padding: 4px 8px; border-radius: 12px; background: #fff0d6; color: #63384f; text-shadow: none; font-size: clamp(26px,7cqw,65px); margin: 0 }
+.iftar-sofrasi .banquet-welcome p { width: fit-content; margin: 6px auto 0; padding: 3px 8px; border-radius: 8px; background: #fff0d6; color: #63384f; text-shadow: none; font-weight: 700 }
 .iftar-sofrasi.iftar-results-intro .seasonal-results { visibility: hidden; pointer-events: none }
 .iftar-sofrasi.iftar-results-intro .banquet-welcome:not([hidden]) { display: block }
 .iftar-sofrasi.is-capture .world-target { display: none }
@@ -283,7 +286,9 @@
   bottom: 0;
   left: 0;
   right: 0;
-  color: #fff3d6;
+  color: #63384f;
+  background: #fff0d6;
+  border-radius: 4px;
   text-shadow: 0 1px 3px #402238, 0 0 4px #402238;
   font-size: 12px;
   font-weight: 800;

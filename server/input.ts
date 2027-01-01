@@ -1,4 +1,10 @@
-export class InputError extends Error {}
+export class InputError extends Error {
+  readonly code?: 'quota-full'
+  constructor(message: string, code?: 'quota-full') {
+    super(message)
+    this.code = code
+  }
+}
 
 export function parseHandle(name: unknown) {
   const handle = typeof name === 'string' ? name.trim().replace(/^@/, '') : ''

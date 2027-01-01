@@ -75,14 +75,16 @@ export async function createWorld(root: HTMLElement, theme: Theme) {
     }
   }
   const shirts = ['#fa646c', '#36bad2', '#ffc64a', '#a881eb', '#55c2a0', '#ed8951']
-  function person(index = 0, elder = false, parent: T.Object3D = scene) {
+  function person(index = 0, elder = false, parent: T.Object3D = scene, offerRightHand = false) {
     const g = group(parent), skin = ['#f6bd92', '#b96f50', '#e3a276', '#81503f'][index % 4], shirt = shirts[index % shirts.length]
     if (elder) {
       for (const s of [-1, 1]) {
         ball('#564653', s * .18, .57, 0, .14, .48, .17, g)
         ball('#743c44', s * .18, .14, .1, .19, .12, .29, g)
-        ball('#a85168', s * .43, 1.65, 0, .14, .48, .16, g).rotation.z = s * .18
-        ball(skin, s * .5, 1.21, .09, .12, .15, .12, g)
+        if (!offerRightHand) {
+          ball('#a85168', s * .43, 1.65, 0, .14, .48, .16, g).rotation.z = s * .18
+          ball(skin, s * .5, 1.21, .09, .12, .15, .12, g)
+        }
       }
       ball('#a85168', 0, 1.6, 0, .4, .62, .28, g)
       box('#f3d9b3', 0, 1.7, .27, .18, .8, .03, g)
@@ -99,7 +101,33 @@ export async function createWorld(root: HTMLElement, theme: Theme) {
       }
       ball('#a05d55', 0, 2.35, .36, .09, .035, .02, g)
       ball('#fff1d2', 0, 2.37, .38, .075, .018, .015, g)
-      bake(g); return g
+      bake(g)
+      if (offerRightHand) {
+        // Facing +Z: anatomical right is -X. Sleeve segments meet at the elbow.
+        const sleeve = (arm: T.Group, from: number[], to: number[], width: number) => {
+          const start = new Vector3(...from), end = new Vector3(...to)
+          const center = start.clone().add(end).multiplyScalar(.5)
+          const mesh = ball('#a85168', center.x, center.y, center.z, width, start.distanceTo(end) / 2 + .06, width, arm)
+          mesh.quaternion.setFromUnitVectors(new Vector3(0, 1, 0), end.sub(start).normalize())
+        }
+        const right = group(g); right.name = 'elder-right-arm'; right.position.set(-.38, 2.02, .02)
+        sleeve(right, [0, 0, 0], [-.24, -.42, .2], .14)
+        sleeve(right, [-.24, -.42, .2], [-.26, -.36, .73], .12)
+        ball('#f3d9b3', -.26, -.36, .73, .125, .1, .065, right)
+        bake(right)
+        const hand = group(right); hand.name = 'elder-offered-hand'; hand.position.set(-.26, -.36, .86)
+        ball(skin, 0, 0, 0, .15, .07, .2, hand).name = 'offered-palm'
+        for (let i = 0; i < 4; i++) {
+          const finger = ball(skin, -.105 + i * .07, -.035, .24 + (i === 1 || i === 2 ? .025 : 0), .039, .045, .14, hand)
+          finger.rotation.x = .12
+        }
+        ball(skin, .155, -.035, .065, .065, .05, .11, hand).rotation.y = -.4
+        const left = group(g); left.name = 'elder-left-arm'; left.position.set(.38, 2.02, .02)
+        sleeve(left, [0, 0, 0], [.12, -.78, .07], .14)
+        ball(skin, .12, -.84, .09, .11, .14, .1, left)
+        bake(left)
+      }
+      return g
     }
     ball('#423452', 0, .05, 0, .58, .04, .35, g)
     for (const s of [-1, 1]) {

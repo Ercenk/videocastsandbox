@@ -329,6 +329,8 @@ export default gameClient(meta, (root, controls) => {
       return { g, label, item }
     })
     const home = makeHomecoming(world)
+    const homeCity = world.label(home.traveller, '', 'sila-home-city', 7)
+    homeCity.hidden = true
     let sceneWelcome = false
     let stageIndex = 0
     let lastArrival = 0
@@ -369,6 +371,16 @@ export default gameClient(meta, (root, controls) => {
       landscape.visible = !sceneWelcome
       home.group.visible = sceneWelcome
       home.group.position.z = world.camera.top * .88
+      const phoneResults = viewport.phone && sceneWelcome && state?.phase === 'results'
+      homeCity.hidden = !phoneResults || !!root.parentElement?.classList.contains('results-table-open')
+      if (phoneResults) {
+        const results = root.parentElement?.querySelector('.seasonal-results')
+        const top = results?.querySelector('.results-own')?.getBoundingClientRect().bottom ?? 150
+        const bottom = results?.querySelector('.results-view-actions')?.getBoundingClientRect().top ?? viewport.height - 180
+        world.place(home.group, 50, Math.min(bottom - 28, (top + bottom) / 2 + 24) / viewport.height * 100)
+        setText(homeCity, p?.city ?? '')
+        homeCity.setAttribute('aria-label', `Memleket: ${p?.city ?? ''}. Ailen seni karşılıyor.`)
+      }
       if (sceneWelcome) {
         greetingAge += dt
         const t = world.reducedMotion ? 1 : Math.min(1, Math.max(greetingAge, (elapsed - welcomeAt) / 1000) / 2.8)

@@ -199,6 +199,17 @@ b { gap: 5px; font-size: 13px; color: #ffcf6c; font-weight: 600 }
   color: white; background: #23182ee6; border: 1px solid #ffffff40;
 }
 .play #audio[aria-pressed=true] { color: #ffc573 }
+.play .pool-home { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; color: white; background: #23182ee6; border: 1px solid #ffffff40 }
+.play .pool-home:focus-visible { outline: 3px solid #ffc573; outline-offset: 3px }
+.play .game-availability { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: #fff5d5; font-size: 12px; font-weight: 800 }
+.play .game-availability[hidden] { display: none }
+.play .game-availability meter { width: 35%; height: 12px; accent-color: #68c6ad }
+.play .game-availability[data-full=true] { color: #ffc0ad }
+.play .join-availability { flex-wrap: wrap; row-gap: 4px }
+.play .game-availability-waiting { flex-basis: 100%; font-size: 12px; line-height: 16px; font-weight: 400 }
+@media (max-width: 440px) {
+  .play .live-bar > #status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); padding: 0; white-space: nowrap }
+}
 .chat-area {
   position: absolute; bottom: 0; left: 0; width: 100%; margin: 0;
   padding: 0 3.4% var(--bottom); max-height: 100%; overflow-y: auto;
@@ -255,4 +266,15 @@ b { gap: 5px; font-size: 13px; color: #ffcf6c; font-weight: 600 }
 #sheet #gifts img { width: clamp(38px, 11cqw, 56px) }
 @media(max-width: 600px) and (orientation: portrait) {
   .play { --frame: 100vw }
+  .play #scene { top: 0; height: 100%; aspect-ratio: auto }
+  .play #scene canvas, .play #names, .play #fx {
+    top: var(--headroom); height: calc(100% - var(--headroom));
+  }
+  .play #wall {
+    top: calc(21% + .79 * var(--headroom)); height: calc(22% - .22 * var(--headroom));
+  }
+  .play #booth { top: calc(50.4% + .496 * var(--headroom)); height: calc(5% - .05 * var(--headroom)) }
+  .play #handle { height: 44px }
+  .play #names > div { font-size: max(12px, 3.2cqw) !important }
+  .play #wall li strong { font-size: max(12px, 3.55cqw) }
 }

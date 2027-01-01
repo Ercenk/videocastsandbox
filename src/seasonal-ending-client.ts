@@ -27,6 +27,7 @@ export function seasonalEnding(app: HTMLElement, results: HTMLElement, title: HT
   function fit() {
     const ranking = results.querySelector<HTMLOListElement>('.results-ranking')
     if (!ranking) return
+    if (ranking.hidden) return
     if (!app.classList.contains('is-phone')) {
       ranking.style.removeProperty('height'); ranking.style.removeProperty('max-height')
       results.classList.remove('compact-result-grid')

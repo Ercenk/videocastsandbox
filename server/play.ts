@@ -9,11 +9,13 @@ function parsePlay(data: string | null, meta: GameMeta): PlayCommand {
   if (!input || typeof input !== 'object' || Array.isArray(input)) throw new InputError(meta.direct ? 'Geçersiz işlem.' : 'Invalid command.')
   const { type, name, text, coins, streakId } = input as Record<string, unknown>
   const fields = Object.keys(input).length
-  if (type === 'join' && fields === 3) {
+  const listing = (input as Record<string, unknown>).listing
+  if (type === 'join' && (fields === 3 || meta.direct && fields === 4 && typeof listing === 'boolean')) {
     if (typeof text !== 'string' || text.trim().toLowerCase() !== meta.join.word.toLowerCase()) {
       throw new InputError(meta.direct ? 'Katıl düğmesini kullanın.' : `Type ${meta.join.word} to enter.`)
     }
-    return { type, name: meta.direct ? parseTurkishName(name) : parseHandle(name), text: text.trim() }
+    return { type, name: meta.direct ? parseTurkishName(name) : parseHandle(name), text: text.trim(),
+      ...(meta.direct && typeof listing === 'boolean' ? { listing } : {}) }
   }
   if (meta.direct && type === 'action' && fields === 2) {
     const action = (input as Record<string, unknown>).action
@@ -31,7 +33,8 @@ function parsePlay(data: string | null, meta: GameMeta): PlayCommand {
 export function parseTurkishName(input: unknown) {
   const name = typeof input === 'string' ? input.trim().normalize('NFC') : ''
   if (!/^[\p{L}\p{N}_. ]{1,18}$/u.test(name)) throw new InputError('Adınız 1–18 harf veya rakam içermeli.')
-  const simple = name.toLocaleLowerCase('tr').replace(/[ıİ]/g, 'i').replace(/[şŞ]/g, 's').replace(/[çÇ]/g, 'c')
+  const simple = name.toLocaleLowerCase('tr').replace(/[013457]/g, value => ({ '0': 'o', '1': 'i', '3': 'e', '4': 'a', '5': 's', '7': 't' })[value]!)
+    .replace(/[ıİ]/g, 'i').replace(/[şŞ]/g, 's').replace(/[çÇ]/g, 'c')
     .replace(/[öÖ]/g, 'o').replace(/[üÜ]/g, 'u').replace(/[ğĞ]/g, 'g').replace(/[^a-z]/g, '')
   if (['aptal', 'salak', 'orospu', 'siktir', 'yarrak', 'amk', 'fuck', 'nigger', 'bilgisayar'].some(word => simple.includes(word))) {
     throw new InputError('Lütfen başka bir ad seçin.')
@@ -113,6 +116,17 @@ export class Playtest<S extends Snapshot> {
     return parsePlay(data, this.meta)
   }
 
+  movePending(id: string, destination: Playtest<Snapshot>) {
+    const player = this.players.get(id)
+    if (!player || this.self(id)) return
+    if (!destination.self(id)) {
+      const pending = destination.players.get(id)
+      destination.players.set(id, { ...player, tokens: Math.min(player.tokens, pending?.tokens ?? burst),
+        at: Math.max(player.at, pending?.at ?? player.at) })
+    }
+    this.players.delete(id)
+  }
+
   transfer(id: string, destination: Playtest<Snapshot>, now: number) {
     const name = this.self(id)
     const current = this.players.get(id)
@@ -132,6 +146,7 @@ export class Playtest<S extends Snapshot> {
       if (this.room.has(command.name)) throw new InputError(this.meta.direct ? 'Bu ad kullanılıyor. Başka bir ad seçin.' : 'That handle is taken.')
       if (this.meta.direct) this.room.join(command.name, now)
       else if (!this.room.receive({ ...command, type: 'comment' }, now)) return false
+      if (this.meta.direct && command.listing) this.room.act!(command.name, { kind: 'listing', enabled: true }, now)
       player.name = command.name
       player.participant = this.room.participant?.(command.name)
       return true

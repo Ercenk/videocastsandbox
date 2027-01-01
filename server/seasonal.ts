@@ -3,6 +3,7 @@ import type { BotLevel, Kind, SeasonalState, Visitor } from '../src/seasonal.ts'
 import { outfits, seasonalPlayer as player } from '../src/seasonal.ts'
 import { InputError } from './input.ts'
 import { parseTurkishName } from './play.ts'
+import type { ListedGame, ListedResult, RecordsPort } from '../src/seasonal-records.ts'
 
 export interface Rules {
   kind: Kind
@@ -30,6 +31,8 @@ export function seasonalRoom(meta: GameMeta, rules: Rules): GameRoom<SeasonalSta
   const state: SeasonalState = { type: 'state', kind: rules.kind, now: 0, count: 0, feed: [],
     phase: 'waiting', starts: 0, ends: 0, next: 0, resultsAt: 0, round: 1, players: [], queue: [], totals: {}, street: 0 }
   let tickAt = 0
+  let records: RecordsPort | undefined
+  const slug: ListedGame = rules.kind === 'bayram' ? 'bayram-ziyareti' : rules.kind === 'sila' ? 'sila-yolu' : 'iftar-sofrasi'
   const recent: number[] = []
   function metric(key: string, count = 1) { state.totals[key] = (state.totals[key] ?? 0) + count }
   function humans() { return [...state.players.filter(p => !p.bot), ...state.queue] }
@@ -37,7 +40,7 @@ export function seasonalRoom(meta: GameMeta, rules: Rules): GameRoom<SeasonalSta
   function reset(p: Visitor) {
     Object.assign(p, player(p.name, p.bot), { tokens: p.tokens, finished: p.finished, freeBoosts: p.freeBoosts,
       boosts: p.reservation.boosts, spent: p.reservation.spent, freeSpent: p.reservation.freeSpent,
-      outfit: p.outfit, city: p.city, family: p.family, disconnected: p.disconnected })
+      outfit: p.outfit, city: p.city, family: p.family, disconnected: p.disconnected, listing: p.listing })
   }
   function eligible() { return humans().filter(p => !p.paused && (state.queue.includes(p) || p.acted || p.ready)) }
   function scheduleNext(now: number) {
@@ -95,6 +98,19 @@ export function seasonalRoom(meta: GameMeta, rules: Rules): GameRoom<SeasonalSta
       }
     }
     state.street = state.players.reduce((sum, p) => sum + p.score, 0)
+    const listed = state.players.filter(p => !p.bot && p.listing).map(p => ({
+      owner: p,
+      result: {
+        game: slug, name: p.name, score: p.score, finished: now,
+        elapsed: rules.kind === 'sila' ? p.arrivedAt : rules.kind === 'iftar' ? p.last || null : p.last,
+        boosted: p.boosts.some(boost => ['ride', 'rack', 'tea', 'stove'].includes(boost)),
+        ...(rules.kind === 'bayram' ? { sweets: p.sweets } : {}),
+      } satisfies ListedResult,
+    }))
+    if (records && listed.length) {
+      if (records.recordOwned) records.recordOwned(listed, now)
+      else records.record(listed.map(entry => entry.result), now)
+    }
     scheduleNext(now)
   }
   function abort() {
@@ -143,6 +159,7 @@ export function seasonalRoom(meta: GameMeta, rules: Rules): GameRoom<SeasonalSta
     return changed
   }
   return {
+    setRecords: port => { records = port },
     admission: name => ({ open: state.phase === 'waiting' && humans().length < meta.capacity,
       phase: state.phase, humans: humans().length, starts: state.starts, next: state.next, queued: !!name && state.queue.some(p => p.name === name) }),
     transfer(name, destination, now) {
@@ -154,7 +171,7 @@ export function seasonalRoom(meta: GameMeta, rules: Rules): GameRoom<SeasonalSta
       if (!person) throw new Error('Transferred seasonal participant is missing.')
       Object.assign(person, { tokens: p.tokens, freeBoosts: p.freeBoosts, finished: p.finished,
         boosts: [...p.reservation.boosts], spent: p.reservation.spent, freeSpent: p.reservation.freeSpent,
-        outfit: p.outfit, city: p.city, family: p.family })
+        outfit: p.outfit, city: p.city, family: p.family, listing: p.listing })
       state.queue.splice(state.queue.indexOf(p), 1)
     },
     get size() { return state.players.length },
@@ -200,6 +217,26 @@ export function seasonalRoom(meta: GameMeta, rules: Rules): GameRoom<SeasonalSta
       if (!p || p.bot) throw new InputError('Önce oyuna katılın.')
       if (typeof action.kind !== 'string') throw new InputError('Geçersiz işlem.')
       const { kind } = action
+      if (kind === 'listing') {
+        if (typeof action.enabled !== 'boolean' || action.enabled && state.phase === 'playing' && !state.queue.includes(p)) {
+          throw new InputError('Liste seçimini tur başlamadan yapabilirsin. Tur sırasında listeden çıkabilirsin.')
+        }
+        p.listing = action.enabled
+        if (!action.enabled) {
+          const result = records?.withdrawOwned?.(p, slug, p.name, now)
+          let message: string
+          if (!result?.available) {
+            message = 'Listeden çıktın. Liste şu anda kullanılamıyor; önceki kayıtlar silinemedi. Oyuna devam edebilirsin.'
+          } else {
+            const removed = result.removed ? ` Bu katılıma ait ${result.removed} kayıt silindi.` : ''
+            const unmatched = result.unmatched
+              ? ' Aynı adla kalan doğrulanamayan eski kayıtlar silinmedi; adlar kimlik kanıtı değildir.' : ''
+            message = `Listeden çıktın.${removed}${unmatched} Oyuna devam edebilirsin.`
+          }
+          p.notice = { item: -1, message, at: now }
+        }
+        return true
+      }
       if (kind === 'share' || kind === 'invite' || kind === 'return') { metric(kind); return true }
       if (kind === 'pause') {
         if (state.phase !== 'results' && state.phase !== 'cancelled' && !state.queue.includes(p)) throw new InputError('Tur sonunda ara verebilirsin.')
@@ -257,6 +294,7 @@ export function seasonalRoom(meta: GameMeta, rules: Rules): GameRoom<SeasonalSta
       copy.now = now
       copy.count = copy.players.length
       if (copy.phase === 'results') copy.players.sort(rules.rank)
+      if (records && state.phase !== 'playing') copy.records = records.view(slug, now, humans().map(p => p.name))
       return copy
     },
   }
