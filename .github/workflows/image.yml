@@ -1,0 +1,91 @@
+name: Verify and publish image
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: image-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm test
+      - run: npm run build
+      - run: npm run build:hosted
+      - name: State browser coverage boundary
+        run: echo 'Edge browser and real-phone suites remain local; this job runs unit tests and both builds.' >> "$GITHUB_STEP_SUMMARY"
+
+  publish:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: verify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    env:
+      IMAGE: ghcr.io/ercenk/videocastsandbox
+      TAG: sha-${{ github.sha }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '24'
+      - name: Build one image
+        run: |
+          docker build --platform linux/amd64 \
+            --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            --label "org.opencontainers.image.version=$TAG" \
+            --tag "$IMAGE:$TAG" .
+          docker image inspect "$IMAGE:$TAG" --format '{{.Id}}' > "$RUNNER_TEMP/tested-image-id"
+      - name: Smoke-test that image before publication
+        run: bash .github/ci/smoke-image.sh "$IMAGE:$TAG"
+      - name: Push the tested image, never rebuild
+        id: push
+        env:
+          REGISTRY_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(docker image inspect "$IMAGE:$TAG" --format '{{.Id}}')" = "$(cat "$RUNNER_TEMP/tested-image-id")"
+          printf '%s' "$REGISTRY_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          docker push "$IMAGE:$TAG"
+          digest=$(docker image inspect "$IMAGE:$TAG" --format '{{range .RepoDigests}}{{println .}}{{end}}' |
+            sed -n "s|^$IMAGE@\(sha256:[0-9a-f]\{64\}\)$|\1|p" | head -n 1)
+          test -n "$digest"
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+          printf '### Verified immutable image\n\nTag: `%s:%s`\n\nDeploy/rollback reference: `%s@%s`\n\nRuntime hashes match this checkout; no deployment was run.\n' \
+            "$IMAGE" "$TAG" "$IMAGE" "$digest" >> "$GITHUB_STEP_SUMMARY"
+      - name: Attest build provenance without additional secrets
+        uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ steps.push.outputs.digest }}
+          push-to-registry: true
+      - name: Report package visibility without changing it
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          visibility=$(gh api "users/$GITHUB_REPOSITORY_OWNER/packages/container/videocastsandbox" --jq .visibility)
+          test -n "$visibility"
+          printf '\nPackage visibility: `%s` (unchanged).\n' "$visibility" >> "$GITHUB_STEP_SUMMARY"
