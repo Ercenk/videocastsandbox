@@ -54,6 +54,7 @@ export interface GameRoom<S extends Snapshot = Snapshot> {
   transfer?(name: string, destination: GameRoom, now: number): void
   act?(name: string, action: Record<string, unknown>, now: number): boolean
   connection?(name: string, connected: boolean, now: number): void
+  remove?(name: string, now: number): void
   abort?(): void
   participant?(name: string): object | undefined
   observe?(event: 'visits'): void

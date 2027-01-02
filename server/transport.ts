@@ -40,6 +40,11 @@ export function attachParty(server: HttpServer, registry: ReadonlyMap<string, Ga
   const handlers = server.listeners('request') as ((...args: unknown[]) => void)[]
   for (const handler of handlers) server.removeListener('request', handler)
   server.on('request', (request, response) => {
+    const path = request.url?.split('?', 1)[0]
+    if (path === '/host' || path?.startsWith('/host/')) {
+      response.writeHead(404, { 'Cache-Control': 'private, no-store' }).end()
+      return
+    }
     if (request.url?.split('?', 1)[0] !== '/availability') {
       for (const handler of handlers) Reflect.apply(handler, server, [request, response])
       return

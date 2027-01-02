@@ -70,7 +70,7 @@ try {
     assert.equal(await consent.isVisible(), true, 'default listing is disclosed with an equally visible one-tap off')
     assert.match(await page.locator('.seasonal-join .listing-disclosure').innerText(), /adın|Adın/)
     await consent.click()
-    assert.match(await page.locator('.seasonal-join .listing-disclosure').innerText(), /listelenmeyecek/)
+    assert.match(await page.locator('.seasonal-join .listing-disclosure').innerText(), /listelenmez/)
     await page.reload()
     await page.getByRole('button', { name: 'Listede göster', exact: true }).click()
     await page.getByRole('button', { name: 'Rekorlar', exact: true }).click()

@@ -89,6 +89,12 @@ function playtest() {
   phrase.maxLength = join.word.length
   const places = placeIndicator(true)
   $('#join').prepend(places)
+  if (document.querySelector('meta[name="game-host-enabled"][content="true"]')) {
+    const notice = document.createElement('p')
+    notice.className = 'game-host-notice'
+    notice.textContent = 'The game host can see your sign-in email.'
+    $('#join').append(notice)
+  }
   let awaitingPlace = false
   const availability = watchAvailability(values => {
     const value = values?.find(value => value.slug === slug)
@@ -246,7 +252,19 @@ function connect() {
     retry = 1000
     initial = false
   }
-  socket.onclose = () => {
+  socket.onclose = event => {
+    if (event.code === 4001) {
+      if (play) {
+        $<HTMLDialogElement>('#sheet').close()
+        showPlayer({ type: 'state', now: Date.now(), count: 0, feed: [] }, null)
+        $('#error').textContent = 'Removed by the game host. Reload if you want to join again.'
+        $('#status').textContent = 'Disconnected'
+        $('#status').className = ''
+        $<HTMLFieldSetElement>('fieldset').disabled = true
+        quotaRefused = undefined
+      }
+      return
+    }
     if (!capture) {
       if (play) $<HTMLDialogElement>('#sheet').close()
       $('#status').textContent = 'Reconnecting'

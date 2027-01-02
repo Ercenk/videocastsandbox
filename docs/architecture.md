@@ -21,9 +21,9 @@ trailing slash. The browser builds the socket URL from the current origin.
 | Hosted | `/<slug>` | `/<slug>/party?capture` | Access-approved observer; sending data closes the socket |
 | Hosted, play enabled | `/<slug>/play` | `/<slug>/party?play` | Approved individual joins once, then comments and sends preset gifts as that alias |
 
-Locally, `/`, `/?capture` and the legacy `/party` socket select the first
-game. Hosted `/` and `/play` are authenticated HTTP 302 redirects to the
-first game's capture and tester pages, retaining the query string. There is
+Both servers serve the illustrated game selector at `/`; hosted access is
+authenticated. `/play` redirects to the first game's tester page, retaining
+the query string. The local legacy `/party` socket selects Pool. There is
 no hosted `/party` alias. Pool sockets retain the exact mode suffix above.
 Seasonal sockets may additionally use `room=<16 lowercase hex characters>`.
 Local seasonal play also sends an opaque UUID `session`; hosted sockets never
@@ -62,9 +62,16 @@ thirty seconds, including across rematches. Returning shared players who paused
 can enter another waiting room without losing their alias, profile or balances;
 private participants stay in their linked room. Closed, unobserved seasonal
 sessions are reclaimed lazily after the reconnect grace period, stopping the old
-clock. The seasonal directory is bounded at 96 shared/private rooms per process,
-with a visible Turkish capacity error. The legacy hosted registry keeps its
-existing 100-entry bound.
+clock. Quotas allow 60 real people per seasonal game and 80 in Pool, across
+shared/private rooms. One identity holds one place per game across tabs,
+waiting, play, watching, breaks and reconnect grace; bots and captures do not
+count. Pool reservations remain until restart unless an enabled host removes
+the participant. The quota-derived seasonal directory permits 183 rooms,
+plus Pool's singleton, with per-game allocation safeguards. This replaces the
+old shared 96-room limit, which could starve another game's nearly-empty rooms.
+Protected availability responses contain only game/quota/taken. Home and join
+poll every five seconds, pause when hidden, and omit failed counts rather than
+guessing. Full joins can retry when a place opens without reloading.
 
 Unscoped capture pins the active shared round and its continuing results rather
 than chasing every new lobby. It switches predictably to another active room
@@ -74,8 +81,10 @@ The [Turkish shell](../src/seasonal-shell.ts) owns name entry, pre-round
 Deneme choices, preset invitations, score-component lists and PNG/WhatsApp
 sharing. Each registered game owns its scene and authoritative rules.
 Minimal in-memory counters contain totals, not contacts, precise locations or
-Access identities. Local storage contains only a rehearsal key and last visit
-day; neither is an account. There is no durable telemetry/export service.
+Access identities. Local storage remembers the opaque rehearsal key, last
+visit day, listing choice/notice and device best/series bookkeeping. These are
+device preferences, not accounts; Access claims and emails never enter app
+local storage. There is no durable telemetry/export service.
 
 ## Source map
 
@@ -141,7 +150,13 @@ per-process random key and the subject produce an opaque identifier. The
 per-game playtest maps it to one public alias after an accepted join comment.
 Tabs share that binding, burst allowance and gift limit. Only that tester's
 snapshot adds `self` (the alias, or `null` before join). No Access subject or
-email belongs in the wire state. See [limits and privacy](../HOSTING.md#run-a-pool-playtest).
+email belongs in game wire state. The optional unlinked `/host` has a separate
+allowlisted Access check on every request/action. Only when enabled, current
+participant emails are kept in memory for that host roster, never persisted or
+included in game, capture, counts, records or logs. Unset/empty `GAME_HOST_EMAILS`
+leaves the feature off with no pre-join email notice. Confirmed same-origin Remove
+frees the selected game's participant across tabs; it does not ban or delete
+records. See [limits and privacy](../HOSTING.md#run-a-pool-playtest).
 
 On disconnect the browser disables input and retries after 1, 2, 4, 8 and
 then 15 seconds, capped at 15. A new state frame resets the delay. Reconnect
@@ -152,8 +167,70 @@ on the initial frame. Access expiry may require an off-air sign-in and reload.
 Room maps, timers, streak history, viewers and aliases are independent by
 game. They are **not** separate processes or security sandboxes. Games run
 as trusted code in the same Node process. All share the deployment, Access
-policy and playtest switch. A restart clears all rooms; there is no durable
-store, replication or automatic state recovery.
+policy and playtest switch. A restart clears all rooms, not saved records;
+there is no room replication or automatic state recovery.
+
+## Records and private moderation
+
+[The records store](../server/records.ts) atomically replaces one bounded,
+version-1 JSON file. It saves disclosed, enabled, completed human seasonal
+results only: game, unverified chosen name, score/time fields, support flag
+and finish time. It stores no email, Access identifier, device ID or IP.
+Daily bests and Monday-based weekly lists use Türkiye calendar boundaries;
+expired rows are reclaimed even without active rooms. Limits are 1 MiB and
+5,000 rows. Missing, corrupt or unwritable storage leaves games available and
+explicitly marks lists unavailable; initialization never overwrites a file.
+
+Listing defaults on after a visible notice and one-tap off. Device choice is
+remembered; transient ownership receipts permit removing only proven entries.
+Names alone cannot authenticate older rows. The private records volume is
+preserved on image-only upgrade and rollback. Compatibility with `5e3f408`
+does not replace recurring backups, which remain an operator task. Saved names
+are validated structurally, never against a changing moderation list. Its older
+reader can reject ordinary names: rollback preserves the file and playable games,
+but lists/new saves can be unavailable until the newer image is restored.
+
+[The shared name filter](../server/name-filter.ts) applies a short Turkish/
+English list and basic evasion normalization before admission in all four
+games. It matches individual name parts and only joins adjacent one/two-letter
+fragments; `amk` is a whole-part match and doubled slur consonants are preserved.
+It gives an English Pool refusal or Turkish seasonal refusal.
+Pool comments are deliberately unfiltered; this pre-beta safeguard is not a
+general moderation system.
+
+[The host controller](../server/host.ts) is a separate, unlinked `/host` surface.
+Unset/empty `GAME_HOST_EMAILS` and every non-host return 404. Each request and
+action checks the verified Access email, not a client claim. Current participant
+emails are retained only in memory when enabled and delivered only to that
+authorized roster; no player/capture/count/records/log payload receives them.
+Same-origin, confirmed Remove disconnects all that person's tabs in one game
+and frees their place, including Pool's seat/name. It does not ban accounts or
+delete records; silent reconnect is stopped, explicit later joining is allowed.
+The pre-join email notice appears only when enabled.
+
+## Shared seasonal 3D
+
+The scene remains the interface; DOM touch targets and accessible labels are
+projected around game-owned geometry. [The world](../src/seasonal-world.ts)
+provides a procedural jointed rig, grounded distance-driven gait and turns,
+two-bone arm poses, instanced character meshes and explicit GPU cleanup.
+[Motion helpers](../src/seasonal-motion.ts) keep gait and quality state separate
+from scoring. The player's own character/car remains visible; identity labels
+must clear faces, crowns and other controls.
+
+[Shared effects](../src/seasonal-effects.ts) pool particles and generate opt-in
+Web Audio cues. Cameras ease travel, doorways, lane changes and table reveals;
+rewards follow authoritative state. Browser presentation time smooths movement,
+while server phase, membership, deadlines and score remain authoritative.
+Late snapshots must not skip an arrival animation or replay an ending.
+
+Measured frame time reduces pixel ratio, shadow detail, particles and crowd
+detail through quality steps. Hidden pages pause rendering/audio and reset
+frame deltas on return; reduced motion uses calm equivalents. The target is
+60 fps with a 30 fps desktop 4× CPU floor, not a phone guarantee. Bayram retains
+its neighbourhood and anatomical right-hand greeting; Sıla shows real passes,
+roadworks and earned roof presents; İftar lights lanterns before revealing
+earned diners and a modest winner celebration. Pool is outside this 3D pass.
 
 ## Future LIVE input boundary
 

@@ -1,5 +1,7 @@
 # Working in this repository
 
+All games, including Pool, must satisfy [portrait-first REQ-31](docs/PRD.md#req-31).
+
 Use the [living PRD](docs/PRD.md) for product requirements and
 [GitHub Issues](https://github.com/Ercenk/videocastsandbox/issues) for tasks,
 checklists and history. Do not maintain a parallel task file.

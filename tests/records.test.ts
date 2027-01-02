@@ -21,6 +21,45 @@ function fixture() {
   return { path, clean: () => rmSync(directory, { recursive: true, force: true }) }
 }
 
+test('saved names are structural data independent of current and legacy join word lists', t => {
+  t.mock.method(Date, 'now', () => monday + 1000)
+  const f = fixture()
+  try {
+    const original = JSON.stringify({ version: 1, entries: [entry('fck'), entry('bitch'), entry('Bayram Kaya')] })
+    writeFileSync(f.path, original)
+    const store = new RecordStore(f.path)
+    try {
+      assert.equal(store.view('sila-yolu', monday + 1000).available, true)
+      assert.equal(readFileSync(f.path, 'utf8'), original)
+      assert.equal(store.record([entry('Adam.Kara'), entry('Yusuf Uçkan'), entry('s1ktir')], monday + 1000), true)
+      const reopened = new RecordStore(f.path)
+      try { assert.equal(reopened.view('sila-yolu', monday + 1000).daily.unboosted.total, 6) }
+      finally { reopened.stop() }
+    } finally { store.stop() }
+  } finally { f.clean() }
+})
+
+test('host removal leaves finished records unchanged and the other participant in results', t => {
+  t.mock.method(Date, 'now', () => monday + 1000)
+  const f = fixture(), store = new RecordStore(f.path)
+  try {
+    const party = new Playtest(seasonalGames.iftar)
+    party.room.setRecords!(store)
+    for (const [id, name] of [['a', 'Ayşe'], ['b', 'Ömer']]) {
+      party.receive(id, JSON.stringify({ type: 'join', name, text: 'katıl', listing: true }), monday + 1000)
+    }
+    party.room.expire(monday + 11_000)
+    const ends = party.room.snapshot(monday + 11_000).ends
+    party.room.expire(ends)
+    const original = readFileSync(f.path, 'utf8')
+    assert.equal(JSON.parse(original).entries.length, 2)
+    party.remove('a', ends + 1)
+    assert.equal(readFileSync(f.path, 'utf8'), original)
+    assert.equal(party.self('b'), 'Ömer')
+    assert.equal(party.room.snapshot(ends + 1).phase, 'results')
+  } finally { store.stop(); f.clean() }
+})
+
 test('initialization is idempotent and preserves existing valid and corrupt files byte-for-byte', () => {
   const f = fixture()
   try {
@@ -151,7 +190,7 @@ test('missing, corrupt and oversized stores remain explicitly unavailable withou
   } finally { f.clean() }
 })
 
-test('bounded stores reject offensive names and unsupported fields, preserve original data and allow operator deletion', () => {
+test('bounded stores reject invalid name structure and unsupported fields, preserve data and allow operator deletion', () => {
   const f = fixture()
   try {
     const store = new RecordStore(f.path, 2)
@@ -160,7 +199,7 @@ test('bounded stores reject offensive names and unsupported fields, preserve ori
     assert.equal(store.view('sila-yolu', monday + 2000).available, false, 'a failed write is not disguised by the next snapshot')
     assert.equal(new RecordStore(f.path).view('sila-yolu', monday + 2000).daily.unboosted.total, 2)
     const safe = new RecordStore(f.path)
-    assert.equal(safe.record([entry('s1ktir')], monday + 2000), false)
+    assert.equal(safe.record([entry('<invalid>')], monday + 2000), false)
     assert.equal(safe.record([{ ...entry(), email: 'private@example.test' } as ListedResult], monday + 2000), false)
     assert.equal(new RecordStore(f.path).remove('sila-yolu', 'Ömer'), true)
     assert.equal(new RecordStore(f.path).view('sila-yolu', monday + 2000).daily.unboosted.total, 1)
@@ -229,7 +268,7 @@ test('ties and replaced receipts never grant another same-name participant owner
   } finally { store.stop(); f.clean() }
 })
 
-test('restarts lose proof, unavailable storage is explicit, and owned writes still reject offensive names', t => {
+test('restarts lose proof, unavailable storage is explicit, and owned writes reject invalid name structure', t => {
   t.mock.timers.enable({ apis: ['Date'], now: monday + 2000 })
   const f = fixture(), store = new RecordStore(f.path), owner = {}
   try {
@@ -238,7 +277,7 @@ test('restarts lose proof, unavailable storage is explicit, and owned writes sti
     try {
       assert.deepEqual(reopened.withdrawOwned(owner, 'sila-yolu', 'Ayşe'), { available: true, removed: 0, unmatched: true })
       assert.equal(reopened.view('sila-yolu', monday + 2000).daily.unboosted.total, 1)
-      assert.equal(reopened.recordOwned([{ owner, result: entry('s1ktir') }], monday + 2000), false)
+      assert.equal(reopened.recordOwned([{ owner, result: entry('a'.repeat(19)) }], monday + 2000), false)
     } finally { reopened.stop() }
     writeFileSync(f.path, '{broken')
     assert.deepEqual(store.withdrawOwned(owner, 'sila-yolu', 'Ayşe'), { available: false, removed: 0, unmatched: false })

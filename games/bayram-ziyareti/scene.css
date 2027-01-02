@@ -14,10 +14,9 @@
 }
 .bayram-ziyareti .greeting-ring {
   position: absolute;
-  right: calc(100% + 6px);
-  top: 16px;
-  width: 32px;
-  height: 32px;
+  inset: 0;
+  width: 100%;
+  height: 100%;
   overflow: visible;
   transform: rotate(-90deg);
   pointer-events: none;
@@ -56,6 +55,19 @@
   white-space: normal;
   font-size: 16px;
   line-height: 1.3;
+}
+
+.bayram-ziyareti.bayram-phone .world-pop {
+  top: calc(104px + var(--safe-top, 0px));
+  width: max-content;
+  max-width: calc(100% - 24px);
+  box-sizing: border-box;
+  animation-name: bayram-reward-phone;
+}
+.bayram-ziyareti.bayram-phone:has(.world-pop) .world-cue { display: none }
+@keyframes bayram-reward-phone {
+  0%, 100% { transform: translateX(-50%); opacity: 0 }
+  20%, 75% { transform: translateX(-50%); opacity: 1 }
 }
 .bayram-ziyareti.bayram-phone .player-name {
   font-size: 12px;
@@ -138,7 +150,7 @@
   line-height: 1.3;
 }
 .bayram-ziyareti.bayram-phone[data-phase=results] .seasonal-results ol.results-own { flex: none; margin: 0; padding: 0 }
-.bayram-ziyareti.bayram-phone[data-phase=results] .seasonal-results button {
+.bayram-ziyareti.bayram-phone[data-phase=results] .seasonal-results > button.primary-action {
   position: static;
   flex: none;
   align-self: center;

@@ -12,6 +12,7 @@ import { roomClock } from './scene.ts'
 import { RoomDirectory, roomKey } from './sessions.ts'
 import { seasonalSocket } from './seasonal-socket.ts'
 import { RecordStore } from './records.ts'
+import { GameHost, hostCsp, hostPage } from './host.ts'
 
 const mime = new Map([
   ['.html', 'text/html; charset=utf-8'], ['.js', 'text/javascript; charset=utf-8'],
@@ -62,6 +63,7 @@ export function createHostedServer(
   const parties = new Map(Array.from(registry).filter(([, game]) => !game.meta.direct).map(([slug, game]) => [`/${slug}`, hostedParty(game)]))
   const records = new RecordStore(env.SUNDOWN_RECORDS_FILE)
   const seasonal = new RoomDirectory(registry, undefined, records)
+  const gameHost = new GameHost(env.GAME_HOST_EMAILS)
   function resolveParty(path: string, value: string | null) {
     const room = roomKey(value)
     const game = registry.get(path.slice(1))
@@ -81,11 +83,16 @@ export function createHostedServer(
       })
       const until = (payload.exp ?? 0) * 1_000
       if (until <= Date.now()) return
-      if (!play) return { until, id: null }
       const { sub, email } = payload
+      if (!play) {
+        if (gameHost.enabled && typeof sub === 'string' && sub.trim() && typeof email === 'string' && email.trim()) {
+          return { until, id: null, viewerId: createHmac('sha256', sessionKey).update(sub).digest('hex'), email }
+        }
+        return { until, id: null }
+      }
       if (typeof sub !== 'string' || !sub.trim() || typeof email !== 'string' || !email.trim()) return
-      // Keep only a per-run opaque key, not the Access subject or email.
-      return { until, id: createHmac('sha256', sessionKey).update(sub).digest('hex') }
+      // Only the opaque key enters game state; email stays in the private host roster.
+      return { until, id: createHmac('sha256', sessionKey).update(sub).digest('hex'), email }
     } catch {
       return
     }
@@ -96,6 +103,31 @@ export function createHostedServer(
     res.setHeader('X-Content-Type-Options', 'nosniff')
     const url = req.url ?? ''
     const path = url.split('?', 1)[0]
+    if (path === '/host' || path.startsWith('/host/')) {
+      const access = gameHost.enabled ? await authorize(req, true) : undefined
+      if (!access?.id || !access.email || !gameHost.allows(access.email)) return res.writeHead(404).end()
+      if (req.headers.origin !== undefined && req.headers.origin !== `https://${host}` ||
+        req.headers['sec-fetch-site'] === 'cross-site') return res.writeHead(403).end()
+      if (path === '/host/remove') {
+        if (req.method !== 'POST') return res.writeHead(405, { Allow: 'POST' }).end()
+        if (req.headers.origin !== `https://${host}`) return res.writeHead(403).end()
+        const params = new URL(url, `https://${host}`).searchParams
+        if (params.size !== 1 || !params.has('target')) return res.writeHead(400).end()
+        return res.writeHead(gameHost.remove(params.get('target')!, access.id) ? 204 : 403).end()
+      }
+      if (req.method !== 'GET' && req.method !== 'HEAD') return res.writeHead(405, { Allow: 'GET, HEAD' }).end()
+      let data: Buffer
+      if (path === '/host') {
+        res.setHeader('Content-Security-Policy', hostCsp)
+        res.setHeader('Referrer-Policy', 'no-referrer')
+        data = hostPage
+      } else if (path === '/host/data') {
+        seasonal.availability()
+        data = Buffer.from(JSON.stringify(gameHost.data()))
+      } else return res.writeHead(404).end()
+      res.writeHead(200, { 'Content-Type': path === '/host' ? 'text/html; charset=utf-8' : 'application/json; charset=utf-8', 'Content-Length': data.length })
+      return res.end(req.method === 'HEAD' ? undefined : data)
+    }
     const play = enabled && (path === '/play' || (path.endsWith('/play') && registry.has(path.slice(1, -5))))
     if (!await authorize(req, play)) return res.writeHead(403).end()
     if (req.method !== 'GET' && req.method !== 'HEAD') return res.writeHead(405, { Allow: 'GET, HEAD' }).end()
@@ -109,9 +141,14 @@ export function createHostedServer(
     }
     if (path === '/index.html' || path === '/home.html') return res.writeHead(404).end()
     const name = path === '/' ? '/home.html' : registry.has(path.slice(1)) || play ? '/index.html' : path
-    const data = assets.get(name)
+    let data = assets.get(name)
     const type = mime.get(extname(name))
     if (!data || !type) return res.writeHead(404).end()
+    if (name === '/index.html' && gameHost.enabled && play) {
+      const meta = '<meta name="game-host-enabled" content="true">'
+      const html = data.toString()
+      data = Buffer.from(html.includes('</head>') ? html.replace('</head>', meta + '</head>') : meta + html)
+    }
     res.writeHead(200, { 'Content-Type': type, 'Content-Length': data.length })
     res.end(data)
   })
@@ -119,6 +156,7 @@ export function createHostedServer(
   const sockets = new WebSocketServer({ noServer: true, maxPayload: 8192 })
   server.once('close', () => {
     seasonal.stop()
+    gameHost.stop()
     records.stop()
     for (const session of parties.values()) session.stop()
     sockets.close()
@@ -144,7 +182,17 @@ export function createHostedServer(
       if (scope === null) { socket.end('HTTP/1.1 404 Not Found\r\nConnection: close\r\n\r\n'); return }
       sockets.handleUpgrade(req, socket, head, client => {
         seasonalSocket(client, seasonal, { slug: gamePath!.slice(1), scope, id: access.id,
-          until: access.until, closeReadOnly: true })
+          until: access.until, closeReadOnly: true,
+          connected: connection => {
+            const id = access.id ?? access.viewerId
+            if (!id || !access.email) return
+            const slug = gamePath!.slice(1)
+            gameHost.track(slug, id, access.email, { client,
+              handle: () => connection.current.party.self(id),
+              status: () => access.id === null && client.readyState === WebSocket.OPEN ? 'watching'
+                : connection.current.party.status(id, Date.now()),
+              remove: () => seasonal.remove(slug, id, Date.now()) })
+          } })
       })
       return
     }
@@ -158,6 +206,11 @@ export function createHostedServer(
     sockets.handleUpgrade(req, socket, head, client => {
       const { id, until } = access
       if (id !== null) party.attach(id, Date.now())
+      const hostId = id ?? access.viewerId
+      if (hostId && access.email) gameHost.track(gamePath!.slice(1), hostId, access.email, { client,
+        handle: () => party.self(hostId),
+        status: () => id === null && client.readyState === WebSocket.OPEN ? 'watching' : party.status(hostId, Date.now()),
+        remove: () => { party.remove(hostId, Date.now()); broadcast(Date.now()); seasonal.availability() } })
       session.idleAt = 0
       client.on('error', () => client.terminate())
       const expire = () => client.close(1008, 'Access expired')

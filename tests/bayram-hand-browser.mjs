@@ -94,12 +94,22 @@ try {
           return { x: (p.x + 1) * innerWidth / 2, y: (1 - p.y) * innerHeight / 2 }
         }
         return { right: !!right, left: !!left, arms: elder.children.filter(c => /elder-(right|left)-arm/.test(c.name)).length,
+          variant: elder.getObjectByName('elder-look')?.userData.variant,
+          male: !!elder.getObjectByName('elder-moustache'),
+          scarf: !!elder.getObjectByName('elder-headscarf'),
+          elbows: !!right?.getObjectByName('elder-right-elbow') && !!left?.getObjectByName('elder-left-elbow'),
+          knees: !!elder.getObjectByName('elder-right-knee') && !!elder.getObjectByName('elder-left-knee'),
           hand: hand && project(hand), shoulder: right && project(right), playerRight: !!player,
           palm: hand && hand.children.find(c => c.name === 'offered-palm')?.scale.toArray() }
       })
       assert.equal(geometry.right, true, 'elder must offer her connected anatomical RIGHT arm, not a third arm')
+      assert.equal(geometry.variant, variant, `${elders[variant].name} has the corresponding distinct figure`)
+      assert.equal(geometry.male, variant % 2 === 1, `${elders[variant].name} has the correct gendered appearance`)
+      assert.equal(geometry.scarf, variant === 2 || variant === 6, 'only the two scarf variants have that silhouette')
       assert.equal(geometry.left, true, 'elder retains one naturally resting left arm')
       assert.equal(geometry.arms, 2, 'exactly two elder arms')
+      assert.equal(geometry.elbows, true, 'both fitted elder arms have connected elbow joints')
+      assert.equal(geometry.knees, true, 'elders share jointed legs rather than sliding static limbs')
       assert.equal(geometry.playerRight, true, 'player gesture uses a right hand')
       assert.ok(geometry.palm[1] < geometry.palm[0] && geometry.palm[1] < geometry.palm[2], 'palm is down, not an upright stop sign')
       const boxes = await page.locator('.hand-target, .heart-target, .tray-target, .tea-target').evaluateAll(nodes =>
@@ -109,12 +119,15 @@ try {
         }))
       const handBox = boxes.find(b => b.name.includes('hand-target'))
       const ring = await page.locator('.greeting-ring').boundingBox()
-      assert.ok(ring.x >= 0 && ring.x + ring.width < handBox.x, 'progress ring stays beside, not over the right-hand gesture path')
+      await page.screenshot({ path: join(artifacts, `ring-${variant}-${width}x${height}.png`) })
+      assert.ok(Math.abs(ring.x + ring.width / 2 - geometry.hand.x) < 2
+        && Math.abs(ring.y + ring.height / 2 - geometry.hand.y) < 2,
+      'progress ring is centred around the real offered right hand')
       assert.ok(geometry.hand.x < width * .5, `anatomical right offered hand is on screen LEFT: ${JSON.stringify({ width, height, geometry, boxes })}`)
       assert.ok(Math.abs(handBox.x + handBox.width / 2 - geometry.hand.x) < 2, 'target stays attached to real hand')
       for (const box of boxes) {
         assert.ok(box.width >= 44 && box.height >= 44, `${box.name}: 44px touch target`)
-        assert.ok(box.x >= 0 && box.y >= 0 && box.right <= width && box.bottom <= height, `${box.name}: inside viewport`)
+        assert.ok(box.x >= 0 && box.y >= 0 && box.right <= width && box.bottom <= height, `${box.name}: inside viewport ${JSON.stringify({ width, height, variant, geometry, boxes })}`)
         if (box !== handBox) assert.ok(box.right <= handBox.x || box.x >= handBox.right || box.bottom <= handBox.y || box.y >= handBox.bottom,
           `${box.name}: outside offered hand/ring path`)
       }

@@ -104,6 +104,13 @@
 .scene-dock { position: absolute; bottom: max(16px, env(safe-area-inset-bottom)); left: 5%; right: 5%; display: flex; justify-content: center; gap: 8px; z-index: 6 }
 .seasonal .scene-dock button { background: #24304dc9; color: #fff6dd; font-size: clamp(10px, 2.6cqw, 24px); padding: 10px; border-radius: 22px; backdrop-filter: blur(8px) }
 .seasonal .scene-dock svg { width: 18px; height: 18px }
+.world-audio { position: absolute; bottom: calc(var(--safe-bottom, 0px) + 8px); left: 8px; z-index: 15 }
+.world-audio:has(button[hidden]), .is-practicing .world-audio, .is-capture .world-audio { display: none }
+.seasonal-app:has(.session-status:not([hidden])) .world-audio { display: none }
+.seasonal .world-audio .world-sound { min-width: 88px; min-height: 44px; padding: 8px; font-size: 12px; line-height: 1.2; color: #fff6dd; background: #24304d }
+.seasonal .world-audio .world-sound:hover:enabled { background: #324464 }
+.seasonal-app:has(.world-audio button:not([hidden])) .scene-dock { left: 104px }
+.seasonal-app[data-phase=results] .world-audio { left: 64px }
 .seasonal-results { position: absolute; top: 19%; left: 5%; right: 5%; background: #29314de8; border: 1px solid #fff7; border-radius: 25px; padding: 18px; z-index: 5; backdrop-filter: blur(12px); max-height: 66%; overflow-y: auto }
 .seasonal-results h2 { font-size: clamp(22px, 5.5cqw, 52px); margin-bottom: 7px }
 .seasonal .seasonal-join input::placeholder { color: #59606c; opacity: 1 }
@@ -118,7 +125,7 @@
 .seasonal button.world-target:active:enabled { transform: translate(-50%, -50%) scale(.94) }
 .seasonal button.world-target:disabled { opacity: 1 }
 .world-target .target-badge { position: absolute; right: 0; top: 0; background: #ffffffdf; border-radius: 100%; width: 21px; height: 21px; color: #3a6173; padding: 4px }
-.world-target.visited .target-badge { background: #52a483; color: white }
+.world-target.visited .target-badge { background: #307452; color: white }
 .world-target .target-badge svg { width: 100%; height: 100% }
 .world-target .target-badge { font-size: 10px; line-height: 13px }
 .world-label.self-marker { background: #ffda69; color: #513447; border: 2px solid #fff4bf; box-shadow: 0 0 0 3px #8a4c8055; font-weight: 800 }
@@ -176,7 +183,7 @@
 @keyframes last-seconds { 50% { box-shadow: 0 0 0 4px #b42f5526 } }
 .results-reveal { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 2px 6px 2px 12px; border-radius: 12px; background: #fff0d6; color: #66364f; font-size: clamp(16px, 3.5cqw, 30px); line-height: 1.3 }
 .results-reveal > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
-.seasonal .seasonal-app .seasonal-results .results-reveal button { position: static; transform: none; flex: none; min-width: 44px; width: auto; min-height: 44px; margin: 0; padding: 6px 10px; font-size: 16px; border-radius: 9px; color: #66364f; background: #ffda8b }
+.seasonal .seasonal-app .seasonal-results .results-reveal button { position: static; transform: none; flex: none; display: inline-flex; align-items: center; justify-content: center; min-width: 44px; width: auto; min-height: 44px; margin: 0; padding: 6px 10px; font-size: 16px; border-radius: 9px; color: #66364f; background: #ffda8b }
 .is-revealing .results-ranking li:not(.is-self):not(.is-revealed) { visibility: hidden }
 .result-person { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
 .result-points { color: inherit; margin-left: 5px }

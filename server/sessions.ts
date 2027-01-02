@@ -62,6 +62,16 @@ export class RoomDirectory {
   get size() { return this.rooms.size }
   get roomLimit() { return this.limit }
 
+  remove(slug: string, id: string, now: number) {
+    for (const session of this.rooms.values()) {
+      if (session.slug !== slug) continue
+      session.party.remove(id, now)
+      session.broadcast(now)
+    }
+    this.identities.delete(`${slug}:${id}`)
+    this.participants.get(slug)?.delete(id)
+  }
+
   availability(now = Date.now()): GameAvailabilitySnapshot {
     this.reclaim(now)
     return { games: [...this.quotas].map(([slug, quota]) => {

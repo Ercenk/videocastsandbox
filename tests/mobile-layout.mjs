@@ -23,8 +23,8 @@ export function assertPortraitChecks() {
   assert.deepEqual(layoutFailures, [], layoutFailures.join('\n\n'))
 }
 
-export async function assertMobileLayout(page, { slug, phase, safeArea = false }) {
-  const issues = await page.evaluate(({ slug, phase, safeArea }) => {
+export async function assertMobileLayout(page, { slug, phase, safeArea = false, travelling = false }) {
+  const issues = await page.evaluate(({ slug, phase, safeArea, travelling }) => {
     const issues = [], tolerance = 1
     const rect = node => node.getBoundingClientRect()
     const box = node => {
@@ -73,6 +73,7 @@ export async function assertMobileLayout(page, { slug, phase, safeArea = false }
     const root = modal || document
     const controls = [...root.querySelectorAll('button, input:not([type=hidden]), select, textarea, a[href], [role=button], [tabindex]:not([tabindex="-1"])')]
       .filter(rendered)
+      .filter(node => !travelling || !node.matches('.world-target.house:disabled'))
       .filter(node => !keyboard || (phase === 'keyboard-join' ? node === document.activeElement : node.matches('button[type=submit]')))
     for (const node of controls) {
       const r = rect(node)
@@ -111,6 +112,7 @@ export async function assertMobileLayout(page, { slug, phase, safeArea = false }
     while (walker.nextNode()) {
       const text = walker.currentNode, node = text.parentElement
       if (!text.textContent.trim() || !rendered(node) || node.closest('script, style, svg[aria-hidden="true"]')) continue
+      if (travelling && node.closest('.world-target.house:disabled')) continue
       const style = getComputedStyle(node), clipped = clippedRect(node)
       // Only genuinely clipped assistive text is excluded; visible aria-hidden labels still count.
       if (clipped.width <= 1 || clipped.height <= 1 || (style.clip !== 'auto' && rect(node).width <= 1 && rect(node).height <= 1)) continue
@@ -200,7 +202,8 @@ export async function assertMobileLayout(page, { slug, phase, safeArea = false }
       if (slug === 'bayram-ziyareti') {
         const houses = [...document.querySelectorAll('.house')]
         if (houses.length !== 16) issues.push(`expected all 16 houses; got ${houses.length}`)
-        if (phase !== 'doorway' && !document.querySelector('.hand-target:not([hidden])') && houses.some(node => !rendered(node))) issues.push('one or more houses are hidden')
+        if (phase !== 'doorway' && !travelling && houses.some(node => !node.disabled)
+          && !document.querySelector('.hand-target:not([hidden])') && houses.some(node => !rendered(node))) issues.push('one or more selectable houses are hidden')
       }
       if (slug === 'iftar-sofrasi') {
         const dishes = [...document.querySelectorAll('.dish-target')].filter(rendered)
@@ -213,7 +216,7 @@ export async function assertMobileLayout(page, { slug, phase, safeArea = false }
       }
     }
     return [...new Set(issues)]
-  }, { slug, phase, safeArea })
+  }, { slug, phase, safeArea, travelling })
   assert.deepEqual(issues, [], `${slug} ${phase} ${page.viewportSize().width}x${page.viewportSize().height} geometry:\n${issues.join('\n')}`)
   await assertTextContrast(page, `${slug} ${phase}`)
 }

@@ -3,6 +3,7 @@ import { createWorld, icon, worldError, type World } from '../../src/seasonal-wo
 import type { SeasonalState, Visitor } from '../../src/seasonal.ts'
 import { liveCompetition } from '../../src/seasonal-competition-client.ts'
 import { meta, dishes, guests } from './shared.ts'
+import type { BufferGeometry, InstancedMesh, MeshStandardMaterial } from 'three'
 import './scene.css'
 
 type Group = ReturnType<World['group']>
@@ -52,7 +53,9 @@ export default gameClient(meta, (root, controls) => {
   setStrip.append(setHeading, courseList)
   const welcome = el('section', '', 'banquet-welcome')
   welcome.append(el('h2', 'Sofra hazır, komşum!'), el('p', 'Aynı sokakta, aynı sofrada.'))
-  root.append(score, cue, setStrip, welcome)
+  const setToast = el('div', '', 'iftar-set-toast')
+  setToast.setAttribute('role', 'status'); setToast.hidden = true
+  root.append(score, cue, setStrip, welcome, setToast)
   let latest: SeasonalState | undefined
   let update: ((state: SeasonalState) => void) | undefined
   let selected: number | undefined
@@ -60,9 +63,31 @@ export default gameClient(meta, (root, controls) => {
   let coursePulse: ReturnType<typeof setTimeout> | undefined
 
   void createWorld(root, 'iftar').then(world => {
+    world.soundControl.hidden = !!controls?.capture
     let active: SeasonalState | undefined
     let elapsed = 0
     let results = false
+    let presentationAge = 0
+    let completedSets = 0
+    let setAge = 2
+    let servedCount = 0
+    let cooking = ''
+    let winner = -1
+    let resultAge = 0
+    let rewardAge = 2
+    let rewardStove = 0
+    let previousPots: Visitor['stoves'] = [null, null, null]
+    let celebrated = false
+    function animateSeated(actor: Group, action: 'sit' | 'wave' | 'carry' | 'clap', time: number, dt: number, focused = false) {
+      world.animateCharacter(actor, 'sit', time, dt, focused)
+      if (action === 'sit') return
+      const joints = actor.userData.seatedJoints ??= ['left-leg', 'left-knee', 'left-foot', 'right-leg', 'right-knee', 'right-foot']
+        .map(part => actor.getObjectByName(`character-${part}`) ?? actor.getObjectByName(`elder-${part}`))
+      const angles = actor.userData.seatedAngles ??= new Float64Array(6)
+      joints.forEach((joint: Group, i: number) => { angles[i] = joint.rotation.x })
+      world.animateCharacter(actor, action, time, dt, focused)
+      joints.forEach((joint: Group, i: number) => { joint.rotation.x = angles[i] })
+    }
     function chooseStove(p: Visitor, dish: number) {
       if (selected !== undefined && eligibleStove(p, selected, dish, elapsed)) return selected
       return [0, 1, 2].findIndex(index => eligibleStove(p, index, dish, elapsed))
@@ -111,7 +136,8 @@ export default gameClient(meta, (root, controls) => {
     })
 
     const menu = dishes.map((dish, index) => {
-      const food = recipe(world, index, kitchen)
+      const food = world.group(kitchen)
+      recipe(world, index, food).position.z = -.8
       food.scale.setScalar(1.48)
       const b = world.target(food, `${dish.name} · ${dish.seconds} sn`, () => {
         if (!active || active.phase !== 'playing' || controls?.capture) return
@@ -130,7 +156,8 @@ export default gameClient(meta, (root, controls) => {
       }, `dish-target${index % 4 === 0 ? ' column-left' : index % 4 === 3 ? ' column-right' : ''}`, .3)
       b.dataset.dish = String(index)
       b.append(el('span', `${dish.name} · ${dish.seconds} sn`, 'dish-tip'))
-      const label = el('span', menuNames[index], 'dish-name')
+      const label = el('span', undefined, 'dish-name')
+      label.append(el('span', menuNames[index], 'dish-title'), ' ', el('span', `${dish.seconds} sn`, 'dish-time'))
       label.setAttribute('aria-hidden', 'true')
       b.append(label)
       b.title = dish.name
@@ -170,6 +197,26 @@ export default gameClient(meta, (root, controls) => {
     world.bake(foreground)
 
     const table = buildTable(world)
+    const reward = world.group()
+    reward.name = 'iftar-served-reward'
+    const rewardFood = dishes.map((_, i) => recipe(world, i, reward))
+    reward.visible = false
+    const celebration = world.group()
+    celebration.name = 'iftar-confetti'
+    for (let i = 0; i < 24; i++) world.box(['#ffd17c', '#ef8c91', '#82b6a0'][i % 3], 0, 0, 0, .12, .03, .12, celebration)
+    world.bake(celebration)
+    const flakes = celebration.children[0] as InstancedMesh<BufferGeometry, MeshStandardMaterial>
+    flakes.castShadow = flakes.receiveShadow = false
+    flakes.material.emissive.set('#5c3520')
+    celebration.visible = false
+    const fireworks = world.group()
+    fireworks.name = 'iftar-fireworks'
+    for (let i = 0; i < 12; i++) world.box('#ffd994', 0, 0, 0, .13, .025, .025, fireworks)
+    world.bake(fireworks)
+    const sparks = fireworks.children[0] as InstancedMesh<BufferGeometry, MeshStandardMaterial>
+    sparks.castShadow = sparks.receiveShadow = false
+    fireworks.visible = false
+    const particle = world.group(); particle.removeFromParent()
     const rivalTables = Array.from({ length: 3 }, (_, index) => {
       const g = world.group()
       const top = buildTabletop(world, g, 5.4, 2.4)
@@ -216,6 +263,10 @@ export default gameClient(meta, (root, controls) => {
     const seats = Array.from({ length: 12 }, (_, i) => {
       const g = world.group(banquet)
       const person = seatedNeighbour(world, i, g)
+      person.name = `iftar-seat-${i}`
+      const crown = world.crown(person)
+      crown.name = 'iftar-winner-crown'
+      crown.visible = false
       person.rotation.y = i % 2 ? -Math.PI / 3 : Math.PI / 3
       const setting = world.group(banquet)
       const empty = world.disk('#fff0ce', 0, 1.24, 0, .82, .1, setting)
@@ -232,13 +283,30 @@ export default gameClient(meta, (root, controls) => {
       const name = world.label(nameAnchor, '', 'street-place')
       name.hidden = true
       g.visible = false
-      return { g, person, setting, empty, name, treat, food }
+      const earned = Array.from({ length: 8 }, (_, j) => {
+        const actor = seatedNeighbour(world, i + j + 1, banquet)
+        actor.name = `iftar-earned-guest-${i}-${j}`
+        actor.scale.setScalar(.58); actor.visible = false
+        const plate = world.group(actor)
+        world.disk('#fff0ce', 0, 1.25, .65, .55, .09, plate)
+        world.bake(plate); plate.visible = false
+        return { actor, plate }
+      })
+      return { g, person, crown, setting, empty, nameAnchor, name, treat, food, earned }
     })
     const banquetLights = [lanternString(world), lanternString(world)]
+    const conversations = ['Afiyet olsun!', 'Eline sağlık!'].map((text, i) => {
+      const anchor = world.group(banquet)
+      const label = world.label(anchor, text, 'iftar-table-chat', 1.7)
+      label.hidden = true
+      return { anchor, label, seat: i ? 5 : 3 }
+    })
     banquet.visible = false
 
     const walkers = guests.map((guest, index) => {
       const g = world.person(index, index % 4 === 0)
+      g.name = `iftar-walker-${index}`
+      if (index % 4 === 0) world.dressElder(g, index % 8)
       g.scale.setScalar(1.35)
       const bubbleAnchor = world.group(g); bubbleAnchor.position.set(.8, 2.45, 0)
       const favourite = recipe(world, guest.favourite, bubbleAnchor)
@@ -270,7 +338,7 @@ export default gameClient(meta, (root, controls) => {
           return
         }
         controls?.send({ kind: 'seat', guest: index })
-      }, 'guest-target', 1)
+      }, 'guest-target', 1.7)
       b.dataset.guest = String(index)
       const name = world.label(g, guest.name, 'guest-name', 5)
       b.disabled = true; b.hidden = name.hidden = true; g.visible = false
@@ -279,9 +347,19 @@ export default gameClient(meta, (root, controls) => {
 
     const ambientPeople = Array.from({ length: 5 }, (_, i) => {
       const g = world.person(i + 2, i === 3)
+      g.name = `iftar-crowd-${i}`
       g.scale.setScalar(.9)
       return g
     })
+    const server = world.person(0)
+    server.name = 'iftar-server'
+    server.scale.setScalar(1.2)
+    const cookNameAnchor = world.group(server)
+    const cookName = world.label(cookNameAnchor, '', 'guest-name iftar-cook-name', -.35)
+    const carried = recipe(world, 2, server)
+    carried.name = 'iftar-carried-platter'
+    carried.position.set(0, 1.25, .65)
+    carried.scale.setScalar(.7)
     let previousSize = ''
     let previousRound = -1
     let reveal = 0
@@ -320,7 +398,6 @@ export default gameClient(meta, (root, controls) => {
       table.g.scale.setScalar(mobile ? .9 : 1)
       salt.visible = bread.visible = foreground.visible = !mobile
       if (mobile) {
-        const lift = height / (world.camera.top - world.camera.bottom) * .76822
         world.place(neighbourhood.ground, 50, 32)
         world.place(neighbourhood.buildings, 50, competition ? 32 : 40.5)
         world.place(neighbourhood.sun, 79, 29)
@@ -328,18 +405,26 @@ export default gameClient(meta, (root, controls) => {
         world.place(counter, 50, 76)
         world.place(table.g, 50, Math.min(usableHeight * .485, usableHeight - 300) / height * 100)
         rivalTables.forEach(({ g }, i) => world.place(g, 18 + i * 32, Math.max(184, usableHeight * .38 - 18) / height * 100))
-        menu.forEach(({ food }, i) => {
-          // Leave room inside each target for a permanent, readable dish name.
-          const row = i < 4 ? Math.min(usableHeight * .745, usableHeight - 201) : Math.min(usableHeight * .835, usableHeight - 140)
-          world.place(food, 14 + i % 4 * 24, (row - 10 + .3 * lift) / height * 100)
-        })
+        placePhoneMenu()
         world.place(banquet, 50, 64.5)
       }
     }
 
+    function placePhoneMenu() {
+      const { height, safeBottom } = world.viewport
+      const usableHeight = height - safeBottom
+      const lift = height / (world.camera.top - world.camera.bottom) * .76822
+      menu.forEach(({ food }, i) => {
+        const row = i < 4 ? Math.min(usableHeight * .745, usableHeight - 201) : Math.min(usableHeight * .835, usableHeight - 140)
+        world.place(food, 14 + i % 4 * 24, (row - 6 + .3 * lift) / height * 100)
+      })
+    }
+
     update = state => {
       const standing = competition(state)
+      const wasResults = results
       active = state; elapsed = state.phase === 'waiting' ? 0 : Math.max(0, state.now - state.starts)
+      presentationAge = 0
       results = state.phase === 'results'
       const resultsAt = results ? state.resultsAt : undefined
       root.parentElement?.classList.toggle('iftar-results-intro', resultsAt !== undefined && state.now - resultsAt < 4200)
@@ -369,15 +454,45 @@ export default gameClient(meta, (root, controls) => {
         table.label.setAttribute('aria-label', `${rival.name}: ${rival.score} puan, ${rival.dishes.length} yemek, ${Math.min(...rival.courses)} takım, ${rival.guests.length} konuk.`)
       })
       const third = !!p?.boosts.includes('stove')
-      if (state.round !== previousRound) {
+      const newRound = state.round !== previousRound
+      if (newRound) {
         previousRound = state.round; reveal = 0; selected = undefined
+        completedSets = 0; servedCount = 0; cooking = ''; resultAge = 0; rewardAge = 2; setAge = 2; celebrated = false
+        previousPots = [null, null, null]
+        world.celebrateAt(null)
       }
       if (!results) reveal = 0
+      const sets = p ? Math.min(4, Math.min(...p.courses)) : 0
+      if (playing && p) {
+        if (p.dishes.length > servedCount) {
+          rewardAge = 0
+          rewardStove = Math.max(0, previousPots.findIndex((pot, i) => pot && !p.stoves[i]))
+          rewardFood.forEach((food, i) => { food.visible = i === p.dishes.at(-1) })
+          if (!controls?.capture) world.sound('pickup')
+        }
+        const nextCooking = p.stoves.map(pot => pot ? `${pot.dish}:${pot.ready}` : '').join('|')
+        if (nextCooking !== cooking && p.stoves.some(pot => pot && elapsed < pot.ready) && !controls?.capture) world.sound('sizzle')
+        cooking = nextCooking
+        servedCount = p.dishes.length
+        previousPots = p.stoves.map(pot => pot && { ...pot })
+      }
+      if (sets > completedSets && playing) {
+        setAge = 0
+        setText(setToast, `${sets}. takım tamam! Sofraya iki konuk daha.`)
+      }
+      completedSets = sets
+      table.lights.forEach((light, i) => { light.visible = i < sets })
+      if (results && (!wasResults || newRound)) {
+        resultAge = 0
+        celebrated = false
+        winner = state.players.findIndex(player => player.name === standing.field[0]?.name)
+      } else if (!results && wasResults) { world.celebrateAt(null); celebrated = false }
       if (p && selected !== undefined && (p.stoves[selected] || elapsed >= (selected === 2 ? 75_000 : 150_000) || selected === 2 && !third)) {
         selected = undefined
       }
       setStrip.hidden = !p || !playing || !!controls?.capture
       if (p) {
+        setText(cookName, p.name)
         setText(score, `${p.score} puan · ${Math.min(...p.courses)} takım · ${p.guests.length}/${capacity(p)} konuk`)
         const targetSet = Math.min(4, Math.floor(p.guests.length / 2) + 1)
         setText(setHeading, `${targetSet}. takım · Dört çeşit = iki konukluk yer`)
@@ -386,7 +501,7 @@ export default gameClient(meta, (root, controls) => {
           cell.classList.toggle('is-filled', filled)
           cell.dataset.served = String(p.courses[course])
           cell.setAttribute('aria-label', `${courseNames[course]}: ${p.courses[course]} servis, bu takım için ${targetSet} gerekli.${filled ? ' Tamam.' : ' Eksik.'}`)
-          setText(count, `${p.courses[course]}/${targetSet}`)
+          setText(count, `${Math.min(p.courses[course], targetSet)}/${targetSet}`)
         })
         const ready = p.stoves.some(pot => pot && elapsed >= pot.ready)
         const availableGuest = guests.findIndex((guest, i) => elapsed >= guest.at && elapsed < guest.until && !p.guests.includes(i))
@@ -478,11 +593,12 @@ export default gameClient(meta, (root, controls) => {
           : `${seconds(guest.until - elapsed)} sonra sokaktan ayrılır.`)
         b.classList.toggle('can-seat', available && !!p && p.guests.length < capacity(p))
       })
-      seats.forEach(({ g, setting, empty, name, treat, food }, i) => {
+      seats.forEach(({ g, crown, setting, empty, name, treat, food }, i) => {
         const player = state.players[i]
         g.visible = setting.visible = results && !!player
         name.hidden = !g.visible
         name.classList.toggle('street-name', g.visible)
+        crown.visible = results && i === winner
         if (player) {
           setText(name, player.name)
           name.title = `${player.name} · ${player.score} puan`
@@ -493,20 +609,37 @@ export default gameClient(meta, (root, controls) => {
       })
     }
 
+    const namePoint = world.scene.position.clone()
     world.frame((time, dt) => {
       layout()
       const p = active && own(active, controls)
-      if (results) reveal = world.reducedMotion ? 1 : Math.min(1, reveal + dt / 2.4)
+      presentationAge = Math.min(.3, presentationAge + dt)
+      if (results) resultAge += dt
+      if (!world.interacting) {
+        const progress = clamp(elapsed / 150_000)
+        const zoom = world.reducedMotion ? 1 : results ? .94 + .14 * clamp((resultAge - 2.2) / 2.6) : 1.04 - progress * .14
+        const blend = world.reducedMotion ? 1 : Math.min(1, dt * 3)
+        world.camera.zoom += (zoom - world.camera.zoom) * blend
+        const along = world.reducedMotion ? 0 : results ? 1.2 : progress * 2
+        world.camera.position.z += (30 + along - world.camera.position.z) * blend
+        world.camera.lookAt(0, 0, world.camera.position.z - 30)
+        world.camera.updateProjectionMatrix()
+      }
+      if (results) reveal = world.reducedMotion ? 1 : clamp((resultAge - 2.2) / 1.6)
+      const lanternReveal = world.reducedMotion ? 1 : clamp(resultAge / 2.2)
+      root.parentElement?.classList.toggle('iftar-results-intro', results && resultAge < 6)
       const dusk = active?.phase === 'playing' ? clamp(elapsed / 150_000) : results ? 1 : .15
       neighbourhood.lanterns.forEach((lantern, i) => {
-        const lit = results ? reveal >= i / neighbourhood.lanterns.length : dusk > .45
+        const lit = results ? lanternReveal >= i / neighbourhood.lanterns.length
+          : dusk >= .4 + i / neighbourhood.lanterns.length * .5
         lantern.glow.visible = lit
       })
       banquetLights.forEach((row, index) => row.glows.forEach((glow, i) => {
-        glow.visible = results && reveal >= (index * row.glows.length + i) / (row.glows.length * 2)
+        glow.visible = results && lanternReveal >= (index * row.glows.length + Math.floor(i / 2) * 2) / (row.glows.length * 2)
       }))
-      longTable.scale.z = runner.scale.z = .35 + reveal * .65
-      platters.forEach(plate => { plate.scale.setScalar(.9 * (.4 + reveal * .6)) })
+      longTable.scale.z = runner.scale.z = 1
+      platters.forEach(plate => { plate.scale.setScalar(.9) })
+      if (world.viewport.phone && !controls?.capture && !results) placePhoneMenu()
       cookers.forEach((stove, i) => {
         if (world.viewport.phone && !controls?.capture) {
           const { height, safeBottom } = world.viewport
@@ -528,8 +661,8 @@ export default gameClient(meta, (root, controls) => {
       walkers.forEach(({ g, bubbleAnchor }, i) => {
         if (!g.visible) return
         const guest = guests[i]
-        const t = clamp((elapsed - guest.at) / (guest.until - guest.at))
-        if (world.viewport.phone && !controls?.capture) {
+        const t = clamp((elapsed + (world.reducedMotion ? 0 : presentationAge * 1000) - guest.at) / (guest.until - guest.at))
+        if (!world.interacting && world.viewport.phone && !controls?.capture) {
           const { height, safeBottom } = world.viewport
           const usableHeight = height - safeBottom
           const lift = height / (world.camera.top - world.camera.bottom) * .76822
@@ -537,30 +670,143 @@ export default gameClient(meta, (root, controls) => {
           // Guests overlap in time, not in hitboxes: each follows the same
           // broad street crossing, with at least fourteen seconds between them.
           world.place(g, 14 + t * 72, (Math.min(usableHeight * .446, tableRow - 18.5) + lift) / height * 100)
-        } else {
+        } else if (!world.interacting) {
           place(g, -6.7 + t * 13.4, .416 + i % 2 * .032)
         }
-        g.rotation.z = time ? Math.sin(time * 6 + i) * .025 : 0
+        world.animateCharacter(g, world.interacting ? 'idle' : 'walk', time, dt, true)
         bubbleAnchor.rotation.y = Math.sin(i) * .15
       })
       ambientPeople.forEach((person, i) => {
-        person.visible = !results
-        place(person, -8 + i * 4 + (time ? Math.sin(time * .12 + i) * .5 : 0), .451 + i % 2 * .012)
-        person.rotation.z = time ? Math.sin(time * 4 + i) * .015 : 0
-        if (world.viewport.phone && !controls?.capture) world.place(person, 10 + i * 20, 45.5 + i % 2)
+        person.visible = !results || world.reducedMotion || resultAge >= 2.2
+        const travel = world.reducedMotion ? 0 : Math.sin(time * .22 + i) * 1.2
+        const jump = results && !world.reducedMotion ? Math.max(0, Math.sin(time * 3.2 + i * 1.7)) * .14 : 0
+        if (results) {
+          place(person, [-6.5, -5.2, 5.7, 7.1, -7.8][i], [.405, .432, .397, .448, .477][i])
+          if (world.viewport.phone && !controls?.capture) world.place(person, [18, 24, 77, 84, 12][i], [40.5, 43.2, 39.7, 44.8, 47.7][i])
+          person.position.y = jump
+        } else {
+          place(person, -8 + i * 4 + travel, .451 + i % 2 * .012)
+          if (world.viewport.phone && !controls?.capture) world.place(person, 10 + i * 20 + travel * 4, 45.5 + i % 2)
+        }
+        world.animateCharacter(person, results ? i % 2 ? 'wave' : 'clap' : 'walk', time, dt)
       })
+      server.visible = !results && !!p
+      cookName.hidden = !server.visible
+      carried.visible = !!p?.stoves.some(pot => pot && elapsed < pot.ready) || rewardAge < 1.4
+      place(server, 7.4, .51)
+      if (world.viewport.phone && !controls?.capture) world.place(server, 88, 49)
+      cookNameAnchor.position.y = world.viewport.phone && !controls?.capture ? 3.5 : 0
+      world.animateCharacter(server, carried.visible ? 'carry' : 'idle', time, dt, true)
+      rewardAge += dt
+      setAge += dt
+      setToast.hidden = results || setAge >= 2.4 || completedSets === 0
+      reward.visible = !results && rewardAge < 1.6 && !world.reducedMotion
+      if (reward.visible) {
+        const t = clamp(rewardAge / 1.6)
+        cookers[rewardStove].g.getWorldPosition(reward.position)
+        table.g.getWorldPosition(namePoint)
+        reward.position.lerp(namePoint, t)
+        reward.position.y += 1.6 + Math.sin(t * Math.PI) * 4
+        reward.scale.setScalar(1.4 + Math.sin(t * Math.PI) * .35)
+      }
+      table.lights.forEach((light, i) => {
+        light.scale.y = world.reducedMotion ? 1 : 1 + Math.sin(time * 2 + i) * .08
+        light.material.emissiveIntensity = setAge < 2.4 ? 1.7 : .9
+        light.material.opacity = setAge < 2.4 ? .82 : .64
+      })
+      table.people.forEach(people => people.forEach(person => {
+        if (person.visible) animateSeated(person, setAge < 2.4 ? 'clap' : 'sit', time, dt)
+      }))
+      rivalTables.forEach(table => table.people.forEach(person => {
+        if (table.g.visible && person.visible) world.animateCharacter(person, 'sit', time, dt)
+      }))
       const count = active?.players.length ?? 0
       const rows = Math.ceil(count / 2)
-      seats.forEach(({ g, person, setting }, i) => {
-        if (!g.visible) return
+      seats.forEach(({ g, person, setting, nameAnchor, name, earned }, i) => {
+        const player = active?.players[i]
+        g.visible = person.visible = setting.visible = results && !!player && (world.reducedMotion || resultAge >= 2.2)
+        earned.forEach(({ actor, plate }, j) => { actor.visible = g.visible && !!player && j < player.guests.length; plate.visible = false })
+        if (!g.visible) { name.hidden = true; return }
         const side = i % 2 ? 1 : -1
         const screenRow = rows > 4 ? .46 + Math.floor(i / 2) / (rows - 1) * .34
           : rows > 1 ? .475 + Math.floor(i / 2) / (rows - 1) * .31 : .63
         const z = (screenRow - .645) * 2 * halfHeight / .64018
         person.scale.setScalar(rows > 4 ? 1 : 1.3)
-        g.position.set(side * (5.6 + (1 - reveal) * 9), 0, z)
-        setting.position.set(side * (3.05 + (1 - reveal) * 7), 0, z)
+        const arrival = i === winner ? 1 : reveal
+        g.position.set(side * (5.6 + (1 - arrival) * 9), 0, z)
+        setting.position.set(side * (3.05 + (1 - arrival) * 7), 0, z)
+        const action = world.reducedMotion ? 'sit' : i === winner && resultAge >= 4.2 ? 'clap'
+          : Math.floor(time * .4 + i) % 6 === 0 ? 'wave' : 'sit'
+        animateSeated(person, action, time, dt, i === winner)
+        earned.forEach(({ actor, plate }, j) => {
+          if (!actor.visible) return
+          actor.userData.foreground = count > 8 && j % 4 === 0
+          actor.position.set(side * (j < 4 ? 4.7 : 7.2), 0, z + [-2.4, -1.2, 1.2, 2.4][j % 4])
+          actor.rotation.y = side < 0 ? Math.PI / 3 : -Math.PI / 3
+          const moment = Math.floor(time * .45 + i + j) % 7
+          const gesture = world.reducedMotion ? 'sit' : moment === 0 ? 'wave' : moment === 1 ? 'carry' : 'sit'
+          plate.visible = gesture === 'carry'
+          const pass = world.reducedMotion ? 0 : Math.sin((time * .45 + i + j) % 1 * Math.PI)
+          plate.position.set(0, pass * .06, pass * .8)
+          animateSeated(actor, gesture, time, dt)
+        })
+        name.hidden = false
+        nameAnchor.getWorldPosition(namePoint).project(world.camera)
+        const x = (namePoint.x + 1) * world.viewport.width / 2
+        const y = (1 - namePoint.y) * world.viewport.height / 2
+        const halfWidth = name.offsetWidth / 2, halfNameHeight = name.offsetHeight / 2
+        name.hidden = x < halfWidth + 8 || x > world.viewport.width - halfWidth - 8
+          || y < halfNameHeight + 8 || y > world.viewport.height - halfNameHeight - 8
       })
+      const resultControls = results ? [...root.parentElement!.querySelectorAll<HTMLElement>(
+        '.seasonal-results button, .results-view-actions button')]
+        .filter(control => control.offsetWidth && !control.closest('[hidden]')
+          && getComputedStyle(control).visibility !== 'hidden')
+        .map(control => control.getBoundingClientRect()) : []
+      const stageBounds = resultControls.length ? root.getBoundingClientRect() : undefined
+      conversations.forEach(({ anchor, label, seat }, i) => {
+        const table = seats[seat], actor = table.earned.find(guest => guest.actor.visible)?.actor ?? table.person
+        label.hidden = !results || !table.g.visible || reveal < 1 || Math.floor(time + i * 3) % 6 >= 3
+        if (!label.hidden) {
+          actor.getWorldPosition(anchor.position); banquet.worldToLocal(anchor.position)
+          if (stageBounds) {
+            anchor.getWorldPosition(namePoint); namePoint.y += 1.7; namePoint.project(world.camera)
+            const x = stageBounds.left + (namePoint.x + 1) * world.viewport.width / 2
+            const y = stageBounds.top + (1 - namePoint.y) * world.viewport.height / 2
+            const halfWidth = label.offsetWidth / 2, halfHeight = label.offsetHeight / 2
+            label.hidden = resultControls.some(control => x + halfWidth + 2 > control.left && x - halfWidth - 2 < control.right
+              && y + halfHeight + 2 > control.top && y - halfHeight - 2 < control.bottom)
+          }
+        }
+      })
+      const celebrationAge = resultAge - 4.2
+      celebration.visible = results && celebrationAge >= 0 && celebrationAge < 4 && !world.reducedMotion
+      fireworks.visible = celebration.visible && celebrationAge < 1.8
+      if (results && celebrationAge >= 0 && !celebrated) {
+        celebrated = true
+        if (!controls?.capture) world.sound('win')
+      }
+      if (celebration.visible) {
+        seats[winner]?.person.getWorldPosition(namePoint)
+        flakes.count = world.stats.quality === 2 ? 12 : 24
+        for (let i = 0; i < flakes.count; i++) {
+          particle.position.set(namePoint.x + Math.sin(i * 2.4) * 2.6,
+            namePoint.y + 5.5 + i % 4 * .3 - celebrationAge * .9, namePoint.z + Math.cos(i * 2) * 2)
+          particle.rotation.set(time + i, i, time * 1.5); particle.scale.set(.18, .04, .18)
+          particle.updateMatrix(); flakes.setMatrixAt(i, particle.matrix)
+        }
+        flakes.instanceMatrix.needsUpdate = true
+        if (fireworks.visible) {
+          for (let i = 0; i < 12; i++) {
+            const angle = i / 6 * Math.PI, burst = clamp(celebrationAge / 1.8)
+            particle.position.set(namePoint.x + Math.cos(angle) * burst * 2,
+              namePoint.y + 5 + Math.sin(angle) * burst * 2, namePoint.z)
+            particle.rotation.set(0, 0, angle); particle.scale.set(.2, .035, .035)
+            particle.updateMatrix(); sparks.setMatrixAt(i, particle.matrix)
+          }
+          sparks.instanceMatrix.needsUpdate = true
+        }
+      }
     })
     if (latest) update(latest)
   }).catch(error => worldError(root, error))
@@ -694,35 +940,14 @@ function buildTabletop(world: World, parent: Group, width: number, depth: number
 }
 
 function seatedNeighbour(world: World, index: number, parent: Group) {
-  const g = world.group(parent)
-  const skin = ['#f6bd92', '#b96f50', '#e3a276', '#81503f'][index % 4]
-  const shirt = ['#ed727e', '#41bad0', '#f4c252', '#a881dc', '#5aba97', '#e49260'][index % 6]
-  const hair = index % 4 === 0 ? '#ddd4c6' : '#493449'
-  world.box('#a56545', 0, .66, -.05, .96, .14, .9, g)
-  world.box('#a56545', 0, 1.08, -.49, .96, .85, .13, g)
+  const g = world.person(index, false, parent)
+  const chair = world.group(g)
+  world.box('#a56545', 0, .66, -.05, .96, .14, .9, chair)
+  world.box('#a56545', 0, 1.08, -.49, .96, .85, .13, chair)
   for (const x of [-.36, .36]) {
-    for (const z of [-.37, .27]) world.box('#684b43', x, .3, z, .1, .6, .1, g)
+    for (const z of [-.37, .27]) world.box('#684b43', x, .3, z, .1, .6, .1, chair)
   }
-  for (const side of [-1, 1]) {
-    world.ball('#3e4969', side * .19, .74, .24, .16, .15, .4, g)
-    world.ball('#3e4969', side * .19, .39, .52, .14, .33, .15, g)
-    world.ball('#fff0d3', side * .19, .13, .64, .18, .12, .29, g)
-    world.ball(shirt, side * .43, 1.28, .04, .14, .35, .15, g).rotation.x = -.35
-    world.ball(skin, side * .44, 1, .23, .13, .14, .14, g)
-  }
-  world.ball(shirt, 0, 1.24, 0, .4, .49, .3, g)
-  world.ball(skin, 0, 2.01, .04, .37, .41, .35, g)
-  world.ball(hair, 0, 2.27, -.08, .39, .22, .34, g)
-  if (index % 4 === 0) world.ball(hair, .28, 2.35, -.23, .16, .16, .16, g)
-  for (const side of [-1, 1]) {
-    world.ball('#45303c', side * .13, 2.06, .36, .03, .04, .025, g)
-    world.ball('#e99683', side * .24, 1.91, .3, .06, .035, .025, g)
-    world.ball(hair, side * .13, 2.15, .33, .06, .016, .025, g).rotation.z = side * -.1
-  }
-  world.ball(skin, 0, 1.99, .37, .065, .075, .07, g)
-  world.ball('#a45f59', 0, 1.85, .35, .08, .035, .02, g)
-  world.ball('#fff2d6', 0, 1.87, .37, .065, .016, .015, g)
-  world.bake(g)
+  world.bake(chair)
   return g
 }
 
@@ -739,6 +964,7 @@ function lanternString(world: World) {
     world.disk('#925146', x, y - .8, 0, .24, .12, fittings)
     for (const dx of [-.34, .34]) world.box('#a66749', x + dx, y - .2, .28, .035, .95, .04, fittings)
     const core = world.ball('#fff3bd', x, y - .2, .3, .29, .45, .18, g)
+    core.name = 'iftar-banquet-lantern'
     core.material.emissive.set('#ffca70'); core.material.emissiveIntensity = 1.1
     const halo = world.ball('#ffd076', x, y - .2, .25, .75, .9, .18, g)
     halo.material.transparent = true; halo.material.opacity = .16
@@ -763,6 +989,18 @@ function buildTable(world: World) {
     part.visible = i === 0
     return part
   })
+  const lights = sections.map((section, i) => {
+    const light = world.box('#ffe7a3', 0, 1.15, 0, 4.1, .05, 2.55, section)
+    light.name = `iftar-set-light-${i}`
+    light.material = light.material.clone()
+    light.material.emissive.set('#ffb72b')
+    light.material.emissiveIntensity = .9
+    light.material.transparent = true
+    light.material.opacity = .64
+    light.castShadow = light.receiveShadow = false
+    light.visible = false
+    return light
+  })
   const food = Array.from({ length: 16 }, (_, i) => {
     const place = world.group(g)
     place.position.set(-7.3 + i % 8 * 2.08, 1.13, i < 8 ? -.55 : .65)
@@ -783,7 +1021,7 @@ function buildTable(world: World) {
   const treat = recipe(world, 5, g); treat.position.set(6, 1.14, 0); treat.visible = false
   const treatNote = world.label(treat, 'Komşu ikramı · yalnızca süs', 'treat-note', 1)
   treatNote.hidden = true
-  return { g, sections, food, people, treat, treatNote }
+  return { g, sections, lights, food, people, treat, treatNote }
 }
 
 function buildStreet(world: World) {
@@ -811,6 +1049,7 @@ function buildStreet(world: World) {
     pool.castShadow = pool.receiveShadow = false
   }
   const buildings = world.group()
+  const moving: Group[] = []
   for (let i = 0; i < 7; i++) {
     const h = world.group(buildings)
     const x = (i - 3) * 3.65, height = 4.5 + i % 3 * .85
@@ -837,6 +1076,8 @@ function buildStreet(world: World) {
       }
     }
     const awning = world.group(h)
+    awning.name = `iftar-awning-${i}`
+    moving.push(awning)
     awning.position.set(0, 1.95, 2)
     for (let j = 0; j < 7; j++) {
       world.box(j % 2 ? '#efc99a' : '#a7525c', -1.5 + j * .5, 0, 0, .5, .12, 1.15, awning).rotation.x = .18
@@ -845,13 +1086,22 @@ function buildStreet(world: World) {
   }
   for (const side of [-1, 1]) {
     const tree = world.tree(side * 9.2, 4.8, 1.6, buildings)
+    tree.name = `iftar-tree-${side}`
+    moving.push(tree)
     world.disk('#925d47', side * 9.2, .2, 4.8, 1.1, .4, buildings)
     tree.rotation.y = side
     world.box('#b17651', side * 8.9, .55, 7.3, 2, .16, .8, buildings)
     world.box('#b17651', side * 8.9, 1.1, 7, 2, .9, .14, buildings)
     for (const dx of [-.7, .7]) world.box('#654f50', side * 8.9 + dx, .25, 7.3, .12, .5, .7, buildings)
   }
+  const parents = moving.map(g => g.parent!)
+  moving.forEach(g => { g.removeFromParent() })
   world.bake(buildings)
+  moving.forEach((g, i) => {
+    parents[i].add(g)
+    world.bake(g)
+    world.wind(g)
+  })
   const sun = world.group()
   world.ball('#f4b65f', 0, 0, 0, 2.2, 2.2, .65, sun)
   world.ball('#ffd18c', 0, .08, .12, 1.8, 1.8, .65, sun)
@@ -867,6 +1117,7 @@ function buildStreet(world: World) {
       world.disk('#6a4751', x, y + .17, row * 5, .12, .6, fittings)
       world.ball(i % 3 ? '#e9a155' : '#b66571', x, y -.25, row * 5, .29, .38, .27, fittings)
       const glow = world.ball('#ffdf9a', x, y -.25, row * 5 + .2, .2, .29, .18, lights)
+      glow.name = `iftar-street-lantern-${row * 11 + i}`
       glow.material.emissive.set('#ffc56b'); glow.material.emissiveIntensity = .8
       glow.castShadow = glow.receiveShadow = false
       for (const dx of [-.22, .22]) world.box('#c27b48', x + dx, y -.25, row * 5 + .22, .025, .6, .05, fittings)

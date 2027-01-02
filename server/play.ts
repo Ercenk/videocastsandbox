@@ -1,5 +1,6 @@
 import type { GameDefinition, GameMeta, GameRoom, PlayCommand, Snapshot } from '../src/protocol.ts'
 import { InputError, parseComment, parseHandle } from './input.ts'
+import { nameParts, rudeName } from './name-filter.ts'
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
 
@@ -14,7 +15,7 @@ function parsePlay(data: string | null, meta: GameMeta): PlayCommand {
     if (typeof text !== 'string' || text.trim().toLowerCase() !== meta.join.word.toLowerCase()) {
       throw new InputError(meta.direct ? 'Katıl düğmesini kullanın.' : `Type ${meta.join.word} to enter.`)
     }
-    return { type, name: meta.direct ? parseTurkishName(name) : parseHandle(name), text: text.trim(),
+    return { type, name: meta.direct ? parseSeasonalName(name) : parseHandle(name), text: text.trim(),
       ...(meta.direct && typeof listing === 'boolean' ? { listing } : {}) }
   }
   if (meta.direct && type === 'action' && fields === 2) {
@@ -37,6 +38,16 @@ export function parseTurkishName(input: unknown) {
     .replace(/[ıİ]/g, 'i').replace(/[şŞ]/g, 's').replace(/[çÇ]/g, 'c')
     .replace(/[öÖ]/g, 'o').replace(/[üÜ]/g, 'u').replace(/[ğĞ]/g, 'g').replace(/[^a-z]/g, '')
   if (['aptal', 'salak', 'orospu', 'siktir', 'yarrak', 'amk', 'fuck', 'nigger', 'bilgisayar'].some(word => simple.includes(word))) {
+    throw new InputError('Lütfen başka bir ad seçin.')
+  }
+  return name
+}
+
+// New joins share moderation; saved records validate structure independently.
+export function parseSeasonalName(input: unknown) {
+  const name = typeof input === 'string' ? input.trim().normalize('NFC') : ''
+  if (!/^[\p{L}\p{N}_. ]{1,18}$/u.test(name)) throw new InputError('Adınız 1–18 harf veya rakam içermeli.')
+  if (rudeName(name) || nameParts(name).some(part => part.includes('bilgisayar'))) {
     throw new InputError('Lütfen başka bir ad seçin.')
   }
   return name
@@ -84,6 +95,24 @@ export class Playtest<S extends Snapshot> {
       const name = this.self(id)
       if (name) this.room.connection?.(name, false, now)
     }
+  }
+
+  remove(id: string, now: number) {
+    const name = this.self(id)
+    if (name) this.room.remove?.(name, now)
+    this.players.delete(id)
+  }
+
+  status(id: string, now: number) {
+    const name = this.self(id)
+    if (!name) return null
+    if (!this.connections.has(id)) return 'disconnected'
+    const state = this.room.snapshot(now) as Snapshot & {
+      players?: { name: string; paused?: boolean }[]; queue?: { name: string; paused?: boolean }[]
+    }
+    const person = [...state.players ?? [], ...state.queue ?? []].find(p => p.name === name)
+    if (person?.paused) return 'break'
+    return state.queue?.some(p => p.name === name) ? 'watching' : 'playing'
   }
 
   private consume(id: string, now: number) {

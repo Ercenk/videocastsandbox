@@ -39,6 +39,18 @@ function connect<S extends Snapshot = Party>(t: TestContext, url: string, origin
   return { send: (data: string) => socket.send(data), read, state }
 }
 
+  test('local host routes are always hidden rather than falling through to the SPA', async t => {
+    const server = createServer((_req, res) => res.writeHead(200).end('SPA'))
+    attachParty(server)
+    server.listen(0, '127.0.0.1')
+    await once(server, 'listening')
+    t.after(() => server.close())
+    const address = server.address()
+    assert.ok(address && typeof address !== 'string')
+    for (const path of ['/host', '/host/data', '/host/remove']) {
+      assert.equal((await fetch(`http://127.0.0.1:${address.port}${path}`)).status, 404)
+    }
+  })
 test('party requires a matching local origin and host', { timeout: 5_000 }, async t => {
   const { url, origin } = await serve(t)
   for (const options of [

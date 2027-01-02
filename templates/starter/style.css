@@ -1,10 +1,18 @@
 #scene.signal {
   display: flex; flex-direction: column; align-items: center; justify-content: center;
-  gap: 4cqw; color: #c1ffef; background: radial-gradient(ellipse, #146354, #071d27 66%);
+  gap: clamp(8px, 2dvh, 24px);
+  padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right))
+    max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+  color: #c1ffef; background: radial-gradient(ellipse, #146354, #071d27 66%);
 }
-.signal img { width: 22cqw }
-.signal h1 { font-size: 7cqw }
-.signal output { font-size: 22cqw; font-weight: bold }
+.play #scene.signal {
+  padding-top: max(80px, calc(env(safe-area-inset-top) + 60px));
+  padding-bottom: max(180px, calc(env(safe-area-inset-bottom) + 160px));
+}
+.signal > * { flex-shrink: 0; max-width: 100% }
+.signal img { width: clamp(44px, 16cqw, 172px) }
+.signal h1 { font-size: clamp(24px, 7cqw, 76px); justify-content: center; text-align: center }
+.signal output { font-size: clamp(48px, 16cqw, 172px); font-weight: bold; line-height: 1.1 }
 .signal.lit output { color: #ffec74; text-shadow: 0 0 12cqw #ffde58 }
 .signal meter { width: 72%; height: 7cqw }
-.signal p { font-size: 4cqw }
+.signal p { margin: 0; font-size: clamp(12px, 4cqw, 32px); line-height: 1.4; text-align: center; overflow-wrap: anywhere }

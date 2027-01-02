@@ -2,7 +2,7 @@ import type { GameMeta, GameRoom, Entry } from '../src/protocol.ts'
 import type { BotLevel, Kind, SeasonalState, Visitor } from '../src/seasonal.ts'
 import { outfits, seasonalPlayer as player } from '../src/seasonal.ts'
 import { InputError } from './input.ts'
-import { parseTurkishName } from './play.ts'
+import { parseSeasonalName } from './play.ts'
 import type { ListedGame, ListedResult, RecordsPort } from '../src/seasonal-records.ts'
 
 export interface Rules {
@@ -177,9 +177,17 @@ export function seasonalRoom(meta: GameMeta, rules: Rules): GameRoom<SeasonalSta
     get size() { return state.players.length },
     has: name => !!find(name),
     participant: find,
+    remove(name) {
+      const p = find(name)
+      if (!p) return
+      for (const people of [state.players, state.queue]) {
+        const index = people.indexOf(p)
+        if (index !== -1) people.splice(index, 1)
+      }
+    },
     observe: metric,
     join(name, now) {
-      parseTurkishName(name)
+      parseSeasonalName(name)
       if (find(name)) return
       if (!humans().length) {
         recent.length = 0

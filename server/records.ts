@@ -2,7 +2,6 @@ import { closeSync, fsyncSync, lstatSync, openSync, readFileSync, renameSync, st
 import { resolve } from 'node:path'
 import { randomBytes } from 'node:crypto'
 import { compareListed, listedGames, recordBoards, recordPeriods, type ListedGame, type ListedResult, type RecordsPort } from '../src/seasonal-records.ts'
-import { parseTurkishName } from './play.ts'
 
 const byteLimit = 1_048_576
 const entryLimit = 5000
@@ -22,8 +21,8 @@ function valid(value: unknown): value is ListedResult {
   if (row.game === 'bayram-ziyareti') {
     if (!Number.isSafeInteger(row.sweets) || typeof row.sweets !== 'number' || row.sweets < 0 || row.sweets > 200 || row.score > 16) return false
   } else if ('sweets' in row) return false
-  try { return parseTurkishName(row.name) === row.name }
-  catch { return false }
+  return row.name === row.name.trim() && row.name === row.name.normalize('NFC')
+    && /^[\p{L}\p{N}_. ]{1,18}$/u.test(row.name)
 }
 export function initializeRecords(path: string) {
   let fd: number

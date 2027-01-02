@@ -4,10 +4,12 @@
 testers into the same game and capture a clean portrait scene. Authors should
 be able to add another game without rebuilding the host around Pool.
 
-**Next:** [verify the operator rollout](#req-07), then [run a real shared-room
-rehearsal](#req-08). The [open issues](https://github.com/Ercenk/videocastsandbox/issues?q=is%3Aissue+is%3Aopen)
-hold the current tasks, dependencies and evidence. This PRD defines what counts
-as success; it is not a second checklist.
+**Start here:** [the pinned release/handover issue](https://github.com/Ercenk/videocastsandbox/issues/20)
+records live state, reviewed releases and next work. The
+[open issues](https://github.com/Ercenk/videocastsandbox/issues?q=is%3Aissue+is%3Aopen)
+hold tasks, dependencies and evidence. This PRD defines success, not a second
+checklist. [Operator checks](#req-07) and [real shared rehearsal](#req-08)
+remain distinct from local automation.
 
 ## Users and boundaries
 
@@ -19,20 +21,22 @@ as success; it is not a second checklist.
 | Game author | Supply rules, state, visuals and optional audio in one folder and register one slug. |
 | Operator | Publish all games on one protected origin and know what was actually deployed and verified. |
 
-Pool remains the first registered game. Three Turkish seasonal games are being
-implemented for local and Access-protected private rehearsal under
-[REQ-12](#req-12)–[REQ-15](#req-15). Gifts and coins are simulated. There is no
-TikTok connection, payment flow, public broadcast or durable
-session store. One process serves all rooms; **a restart clears every room**.
-The approved local-only [game home page](#req-25) remains behind Access.
+Pool remains the first registered game. The three Turkish seasonal games were
+published for local and Access-protected private rehearsal under
+[REQ-12](#req-12)–[REQ-15](#req-15); the protected home, records and quotas followed
+in `5e3f408`. Gifts and coins are simulated. There is no TikTok connection,
+payment flow, anonymous public access or durable session store. Disclosed
+seasonal results use the separate [records store](#req-23). One process serves
+all rooms; **a restart clears rooms, never saved records**.
+The [game home page](#req-25) remains behind Access.
 The local studio is never an internet-facing controller.
 
 ## Delivered in the repository
 
 “Delivered” means published code with the linked verification history, **not**
-a verified live rollout. The initial scaffold had operator-reported Access and
-page-rendering observations only. Deployment of the phone and platform revisions
-and a real multi-tester gift round trip remain unverified.
+a verified live rollout. The operator reported `5e3f408` live through Komodo;
+the issues retain that evidence separately from publication. Real-device,
+unapproved-account refusal and multi-tester gift round trips remain unverified.
 
 ### REQ-01
 
@@ -60,10 +64,11 @@ Hosted clients cannot select another sender, fill or reset the room.
 
 **Operator-controlled releases** · [#3](https://github.com/Ercenk/videocastsandbox/issues/3) · [Deployment command `203c647`](https://github.com/Ercenk/videocastsandbox/commit/203c647cc415019492d30f40d4b64482414a7a26)
 
-The [update command](../HOSTING.md#update-an-existing-checkout) refuses an
-unexpected origin, wrong branch, tracked edits or local-only commits. It
-fast-forwards only, keeps the ignored environment file, validates Compose,
-rebuilds and waits for health. Publication does not deploy automatically.
+Originally a checkout update command refused an unexpected origin, wrong branch,
+tracked edits or local-only commits, then rebuilt and waited for health.
+[REQ-07](#req-07) supersedes that command and automatic rollback with Komodo
+image selection and manual digest rollback. Historical evidence remains on #3.
+Publication does not deploy automatically.
 
 ### REQ-04
 
@@ -105,6 +110,15 @@ prerequisites, not committed releases or dates.
 The operator records the deployed revision containing the platform, fallback,
 health, sign-in gate, scoped capture connection and redirect results on the
 existing host. A new domain is not required.
+Komodo now owns Games releases. This supersedes the checkout-driven `deploy.sh`
+and automatic rollback workflow, whose historical evidence remains on the issue.
+Keep build, auto-update and webhooks off. Select the verified image digest behind
+CI's `latest`, Save, then Deploy with default options. Preserve the records volume
+and unchanged base Compose/environment for image-only releases. Rollback is manual
+to the previous verified digest; interrupted operations require checking actual
+running state first. Recurring backups remain pending. Follow the
+[Komodo runbook](../HOSTING.md#update-an-existing-checkout); image publication is
+not deployment permission.
 
 ### REQ-08
 
@@ -236,7 +250,8 @@ same pose in practice, capture and home artwork without changing timing or score
 
 ### REQ-14
 
-**Sıla Yolu** · [#12](https://github.com/Ercenk/videocastsandbox/issues/12).
+**Sıla Yolu** · [#12](https://github.com/Ercenk/videocastsandbox/issues/12)
+· Non-blocking pacing investigation: [#22](https://github.com/Ercenk/videocastsandbox/issues/22).
 The approved P0 rules govern a maximum four-minute lane-driving round with equal
 road events/wishes, eight filled cars, up to twenty players, trunk management,
 weight/collision delays, component scoring and chosen-family welcome.
@@ -418,7 +433,7 @@ Make `/pool/play` fill the visible width and dynamic height at all nine REQ-12
 phone sizes. Keep composer, gifts, names and wall usable with safe areas and
 keyboard height. Preserve Pool rules, gifts, desktop frame, studio and the
 1080x1920 capture. Verify capture geometry/output against the released baseline.
-This is a locally authorized follow-up, not part of the January 1 release.
+Published in `5e3f408`; this is layout only, not a Pool 3D redesign.
 
 ### REQ-23
 
@@ -452,8 +467,9 @@ Keep the next person to beat, factual gap and reset time clear at all phone size
 Empty lists invite the first completed record,
 never invented rivals. This supersedes REQ-20's device-only scope solely for
 disclosed top-list results; device bests/series remain device-local.
-Implementation and verification are local-only. Publication/deployment waits for
-the user's actual-phone feedback and a separate go-ahead.
+Published in `5e3f408`. Local storage and browser checks do not satisfy real-phone
+or operator acceptance; recurring backups remain open. REQ-29 supersedes the
+initial name validation with the approved short shared filter.
 
 ### REQ-24
 
@@ -492,9 +508,9 @@ Preserve `/play` queries, scoped game/private-room/capture links, loopback-only
 studio and unknown-path 404. This supersedes only REQ-04's root redirect.
 The record podiums also need readable emphasis colours, clear crowns and centred
 name plates; validate contrast for all visible text across phases.
-The user lifted the phone/quiet-room timing hold for this early beta. This batch
-still needs review, explicit commit/push authorization and green CI; the user,
-not an agent, performs the operator release. Existing records must be retained.
+Published in `5e3f408`. The user lifted the phone/quiet-room timing hold for this
+friends-only pre-beta; real-phone checks remain open. Alien deployments performs
+the operator release through Komodo. Existing records must be retained.
 
 ### REQ-26
 
@@ -508,9 +524,14 @@ HTTP/socket denials for every registered game, absent studio and exact runtime
 source hashes. Keep default read-only permissions, publish-only package write,
 full-SHA action pins and concurrency. Never expose production configuration or
 contact the deployment host/controller. Edge and real-phone suites remain local.
-The CI-only revision is separate from the uncommitted application batch; image
-publication is not rollout permission. Digest-selected release/rollback and
-idempotent record-volume initialization remain deliberate approved operator steps.
+After tests, image smoke checks, immutable-tag publication and provenance succeed,
+copy that same manifest digest to `latest`, without rebuilding. Serialize promotion
+and recheck the live main tip immediately before writing; older/re-run jobs leave
+the alias unchanged. Failed/cancelled verification or publication never promotes.
+The immutable digest remains the manual rollback reference.
+The first latest promotion was a separate CI-only revision, `3f9c502`.
+Image publication is not rollout permission. Digest-selected release/rollback
+and idempotent record-volume initialization remain deliberate operator steps.
 
 ### REQ-27
 
@@ -534,3 +555,153 @@ Turkish text, nine phone sizes, isolation and existing Access protections.
 The current quotas permit a bounded 183-room directory plus Pool's singleton
 (184 total), with per-game allocation safeguards. This supersedes the old
 shared 96-room cap, which could starve a game through nearly-empty private rooms.
+
+### REQ-28
+
+**Livelier seasonal 3D, without gameplay changes** · [#18](https://github.com/Ercenk/videocastsandbox/issues/18)
+· Depends on REQ-13, REQ-16, REQ-19 and REQ-24.
+All three seasonal games require six improvements: a shared jointed character,
+restrained camera movement, animated rewards, one standout moment, player-enabled
+generated sound, and richer light/depth. Build Bayram to finished quality first
+and inspect before/after recordings before the Sıla and İftar handoff.
+Characters walk/run with grounded feet and turn toward travel; use idle, wave,
+clap, hug, sit and carry poses for players, elders, guests and family.
+Keep exactly two elder arms, the offered anatomical right hand and the player's
+right hand. Centre Bayram's progress ring around the offered hand.
+Ease into and away from Bayram's doorway, follow/lean on Sıla lane changes, pull
+back along İftar's long table, and briefly push in on winners. Never move targets
+while a player is tapping or swiping. Rewards follow authoritative state only:
+sweets arc into the bag, presents bounce onto the roof, completed sets light the
+table, overtakes read as overtakes, and winners receive confetti.
+Bayram gets daytime confetti/decorative fireworks over the square, Sıla a sunset
+arrival, and İftar sequential street lanterns. Sound starts off and requires
+player activation: generated doorbell, sizzle, horn, pickup and win cues only;
+no religious audio. Use soft contact shadows, richer key/rim light and gentle
+wind in bunting/trees, without heavy bloom or realism.
+Aim for steady 60 fps and a 30 fps floor with 4x CPU throttling. Measured frame
+time drives automatic pixel-ratio, shadow, particle and crowd-detail steps.
+Pause hidden pages; provide calm reduced-motion equivalents. Check draw calls,
+repeated-round memory and bundle growth, and report unmet budgets rather than
+silently dropping effects or claiming real-phone performance.
+Iterate at 320x568, 390x844 and 430x932; run all suites/nine sizes once per release.
+Use real-time rounds only if rules/timing change. Keep Pool, scoring and Access
+unchanged. This requires review before publication and remains separate from
+operator deployment; it was not part of `5e3f408`.
+Match all eight Bayram elders' named identities, keep the moving player visible,
+retain the neighbourhood at the podium and cluster the cheering crowd loosely.
+Sıla's drive must visibly roll/lean on lane changes, show wheel movement and light
+dust, jolt on actual roadworks, highlight real overtakes in both directions and
+fly earned presents from road to roof. Build sunset before arrival; keep the
+winner caption fixed and clear of faces/crowns. İftar lights its lanterns calmly
+before revealing the earned guests and players along the joined table, then adds
+a smaller winner celebration. Use crisp dish labels and visible stove-to-table
+serving/set reactions. Final Sıla/İftar clips come from actual accelerated
+server rounds with normal participant fields, not hand-set outcomes.
+
+### REQ-29
+
+**Simple private pre-beta moderation** · [#19](https://github.com/Ercenk/videocastsandbox/issues/19)
+· Depends on REQ-27.
+Use one short shared Turkish/English server-side rude-name list for all four
+games, with basic case/accent/look-alike/separator/repetition evasion handling,
+including `fck`. Accept ordinary Turkish names/words and ask politely for another
+name in each game's language. Pool comments remain outside this change.
+
+An unlinked, plain Turkish `/host` shows current handle, verified sign-in email,
+game and status, with one confirmed Remove. Check verified Access email against
+`GAME_HOST_EMAILS` server-side on every request/action; unset, empty and non-host
+access return 404. Keep emails only in memory for current participants, never in
+player/capture/count/records/log payloads. Show a short pre-join disclosure only
+when enabled, English for Pool and Turkish for the seasonal games.
+Same-origin, idempotent removal frees the selected game's place and all tabs,
+including Pool's reserved seat/name, without harming other round/results state.
+Prevent host self-removal and silent reconnect/reacquisition; later explicit
+joining is allowed. No block/unblock, history or top-list deletion.
+
+Ship off by default, compatible with the existing production Compose/environment.
+The repository's optional empty-default Compose mapping and a private allowlist
+are a later separate configuration step. Never publish addresses. Keep saved
+records and their version-1 format compatible with `5e3f408` in both directions.
+This is the same reviewed local batch as REQ-28, not authorization to deploy.
+
+### REQ-30
+
+**Portable public pre-beta handover and design bar** · [#20](https://github.com/Ercenk/videocastsandbox/issues/20)
+· Depends on REQ-06, REQ-07, REQ-26, REQ-28 and REQ-29.
+A fresh clone and GitHub Issues must be enough to continue on another machine.
+README documents Node, dependency installation, development, tests, both builds,
+installed-browser requirements and the chosen private records path. Architecture
+documents isolated rooms, quotas, records, host/name filtering and shared
+characters/effects/quality. HOSTING documents Komodo, latest and digest rollback.
+One pinned state-only issue links current live/publication/next state and the
+other issues without duplicating their checklists. Check only evidenced criteria,
+preserve history, and keep unmet work explicitly open. Retain a few sanitized
+review images/clips durably; session-local files are not handover evidence.
+
+The scene is the interface, not a form or text board with decoration. Design for
+portrait phones first, one contextual message, a discoverable next action,
+real live competition and quick voluntary rematches. Use natural Turkish and
+customs such as anatomical right-hand el öpme; make motion and earned rewards
+visible without explaining them. Reduced motion stays calm. No chance prizes,
+pressure tactics, spiritual claims, real charity claims or real-money offers.
+
+This is friends-only pre-beta. Restarts and clearing Pool are acceptable;
+saved seasonal records must never be deleted. Quotas remain 60/60/60/80.
+Listing remains disclosed/default-on with one-tap off. Access stays the sign-in
+boundary; Authentik is planned as an extra Access login method with no app change.
+The optional host page ships off; enabling it is a separate private config step.
+Run affected three-size checks while iterating, full suites/all nine sizes once
+per release, and real-time rounds only when timing or rules change.
+
+Only `games.ercenk.com` is current. Alien deployments releases through Komodo;
+the checkout script is retired. A green reviewed main push moves `latest`, not
+the live app; rollback uses a verified digest. Do not publish real emails,
+player names, account/tunnel/audience identifiers, host paths or private source
+PRD strategy/legal material. Private `docs/games/` remains unpublished.
+After the approved push, rehearse the documented tests, both builds and preview
+from a disposable fresh main clone; remove it and report machine-only assumptions.
+Real-phone performance, actual unapproved-account refusal, recurring backups,
+Pool's retained seats/unfiltered comments/non-3D scene and older external
+integration/rehearsal issues remain explicit open boundaries.
+
+### REQ-31
+
+**Portrait-first presentation for every game** · Standing product requirement.
+Applies to every current and future game, **including Pool**, not just seasonal
+games or one release. Extends [REQ-04](#req-04), [REQ-12](#req-12) and
+[REQ-22](#req-22) without changing rules, timing, admission or capture permissions.
+
+Phones held in portrait are the primary layout. Play, practice, lobby/join,
+results, top lists and game-home/host screens must remain usable one-handed at
+320x568, 360x560, 360x640, 375x553, 375x667, 390x664, 390x844, 412x732 and
+430x932 visible CSS-pixel sizes. Fill the available phone width and dynamic
+height edge-to-edge; compose for the actual viewport rather than crop or shrink
+a fixed 9:16 scene. Keep essential content and controls clear of notch/home
+safe areas, browser bars and the keyboard. Preserve state through resizing.
+Game screens need no page scrolling; home/host lists may scroll vertically,
+and longer rankings/forms may scroll internally without hiding essential
+actions or the player's own result. Never require horizontal scrolling.
+
+Interactive targets are at least 44x44 CSS pixels with clear separation;
+visible text is at least 12px and input text at least 16px. Keep primary actions
+reachable and readable without zooming. In phone landscape show
+**"Telefonunu dik tut"** without disconnecting, resetting or pausing the round;
+returning to portrait restores the current state. Desktop/tablet game views
+use a centred portrait frame. Capture remains a clean, read-only **9:16**
+scene, including the existing 1080x1920 output, without player/host overlays.
+
+Check affected flows at 320x568, 390x844 and 430x932 during iteration; run all
+nine sizes and the full applicable suites once per release. Follow the
+[authoring gate and existing checks](authoring.md#portrait-readiness-gate).
+Local geometry/screenshots do not establish real-phone or operator acceptance.
+
+**Coverage is not universal compliance:** Pool's published play-only layout is
+tracked by [#14](https://github.com/Ercenk/videocastsandbox/issues/14) and REQ-22;
+it does not prove this broader requirement, including landscape guidance and
+all-nine coverage of every applicable screen. The remaining Pool/starter gaps
+are tracked in [#21](https://github.com/Ercenk/videocastsandbox/issues/21);
+do not reopen completed delivery claims as if they were new
+evidence. The unregistered starter needs its copied game's layout verification
+before registration; shared-shell/host coverage must be checked separately.
+This requirement and the current local batch are not deployed evidence:
+operator-reported live remains `5e3f408`; `3f9c502` is the CI-only latest revision.

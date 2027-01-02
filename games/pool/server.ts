@@ -28,6 +28,15 @@ class Pool implements GameRoom<Party> {
 
   has(name: string) { return this.guests.has(name.toLowerCase()) }
 
+  remove(name: string, now: number) {
+    this.guests.delete(name.toLowerCase())
+    this.queue = this.queue.filter(queued => queued.toLowerCase() !== name.toLowerCase())
+    if (this.dj?.name.toLowerCase() === name.toLowerCase()) {
+      const next = this.queue.shift()
+      this.dj = next ? { name: next, until: now + djDuration } : null
+    }
+  }
+
   join(name: string, now: number): Guest {
     const key = name.toLowerCase()
     const existing = this.guests.get(key)

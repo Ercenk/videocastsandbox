@@ -5,6 +5,7 @@ import type { RoomDirectory } from './sessions.ts'
 
 export function seasonalSocket(client: WebSocket, directory: RoomDirectory, options: {
   slug: string; scope: string; id: string | null; until?: number; closeReadOnly?: boolean
+  connected?(connection: ReturnType<RoomDirectory['connect']>): void
 }) {
   const until = options.until ?? Infinity
   const expire = () => client.close(1008, 'Access expired')
@@ -25,6 +26,7 @@ export function seasonalSocket(client: WebSocket, directory: RoomDirectory, opti
     client.close(error instanceof InputError ? 1013 : 1011)
     return
   }
+  options.connected?.(connection)
   const expiry = Number.isFinite(until) ? setTimeout(expire, Math.min(until - Date.now(), 2_147_483_647)) : undefined
   client.on('close', () => { clearTimeout(expiry); connection.close(Date.now()) })
   client.on('message', (data, binary) => {

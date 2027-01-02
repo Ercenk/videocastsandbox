@@ -7,6 +7,65 @@ team meter instead of avatars or a leaderboard. It demonstrates a different
 join word, two gift presets, team progress, a timed glow and a renderer that
 needs neither Three.js nor sound.
 
+## Portrait readiness gate
+
+[REQ-31](PRD.md#req-31) is the standing requirement for every game, Pool included.
+A copied game is **not ready to register** until every applicable play, practice,
+join/lobby, results and list screen meets it, including its shared home/host
+integration. Registration below is the final integration step, not a waiver.
+
+Design for phones held in portrait at these visible CSS-pixel sizes:
+**320x568, 360x560, 360x640, 375x553, 375x667, 390x664, 390x844, 412x732,
+430x932**. Fill the available width/dynamic height, clear safe areas and browser
+bars, and keep essential actions usable one-handed with the keyboard open.
+Use targets at least **44x44px**, visible text at least **12px**, and input text
+at least **16px**. Preserve state on resize; keep gameplay free of page scrolling,
+with bounded internal scrolling for long forms/rankings. Home/host lists may
+scroll vertically. Phone landscape must show **"Telefonunu dik tut"** without
+losing the connection or pausing/resetting play. Desktop/tablet game views keep
+a centred portrait frame; read-only capture stays **9:16**, including 1080x1920,
+without interactive overlays.
+
+The starter's scene CSS reserves space for shared play controls, respects safe
+insets and bounds text sizing. It does not supply practice, results or top lists,
+or independently implement the shared shell's viewport/landscape handling.
+Neither its rule test nor copying it proves portrait readiness. Remaining
+Pool/starter gaps are tracked in
+[#21](https://github.com/Ercenk/videocastsandbox/issues/21). Check those behaviours
+in your actual integration; do not register first and defer layout.
+
+During iteration, check affected flows at **320x568, 390x844 and 430x932**.
+Once per release, run **all nine** sizes and the full applicable suites, not
+after every fix. Existing commands from the repository root include:
+
+```powershell
+node --test tests/starter.test.ts tests/room.test.ts tests/play.test.ts
+npm test
+npm run build
+npm run build:hosted
+$env:PORTRAIT_MATRIX = '1'
+node tests/home-browser.mjs
+node tests/availability-browser.mjs
+node tests/seasonal-browser.mjs
+node tests/first-play-browser.mjs
+Remove-Item Env:\PORTRAIT_MATRIX
+node tests/records-browser.mjs
+node tests/host-browser.mjs
+node tests/browser.mjs
+node tests/playtest.mjs
+```
+
+Build before the disposable browser checks; `first-play-browser.mjs` instead
+needs the current local preview running, restarted after server-rule changes.
+The full commands use Node 24+ and installed Edge as documented in
+[README checks](../README.md#checks). Matrix support above covers existing home,
+availability and seasonal/first-play scenarios, **not every screen of Pool or
+a new slug**. Records/host and Pool smoke checks are not an all-nine compliance
+guarantee. Verify uncovered screens in the copied game and record gaps, including
+rotation, safe areas, browser-bar/keyboard resizing and clean capture. Real-time
+full rounds are needed when timing/rules change. Local desktop automation is
+neither real-device acceptance nor publication/deployment evidence.
+
 ## Copy, register and play
 
 1. From the repository root, install dependencies with `npm ci` on Node 24+.
@@ -27,7 +86,8 @@ needs neither Three.js nor sound.
    cp -R templates/starter games/signal
    ```
 
-2. Change the `slugs` declaration in [games/registry.ts](../games/registry.ts)
+2. Once the [portrait readiness gate](#portrait-readiness-gate) is satisfied,
+   change the `slugs` declaration in [games/registry.ts](../games/registry.ts)
    to the following, leaving the validation below it intact:
 
    ```ts
@@ -125,6 +185,25 @@ asset server supports the extensions in [server/hosted.ts](../server/hosted.ts);
 do not assume other media types or arbitrary asset subdirectories are served.
 
 ### Optional direct-action games
+
+The seasonal Three.js clients share `createWorld` in `src/seasonal-world.ts`.
+Use `animateCharacter` for distance-driven jointed poses, `interacting` to
+freeze camera changes during pointer or keyboard input, and `celebrateAt`
+for pooled cosmetic rewards. Sound starts off and requires its visible
+player toggle; hide that control in capture views. Rendering pauses on
+hidden pages, respects reduced motion and reduces detail from measured
+frame time. None of these helpers may award points or alter round deadlines.
+Interpolate travel on each render frame from the last presentation timestamp;
+the shell's 250 ms updates are not animation frames. Keep input timers on their
+authoritative clock and retain turn headings between position updates.
+Project all world-attached touch targets from the same current camera/frame;
+mixing resize-only and per-frame coordinates makes their separation drift.
+Hold target positions during active input and check spacing after camera changes.
+Dispose instanced meshes as well as geometries, materials and the renderer;
+zero geometry/texture counters alone do not prove instance buffers were freed.
+Destructure constructors directly from the awaited Three import, then pass
+only those constructors to effect helpers. Retaining a namespace alias can
+prevent Vite from excluding unused exports from the lazy Three bundle.
 
 The seasonal games demonstrate `meta.direct: true`, optional
 `GameRoom.act(name, action, now)` and `GameClient.mount(root, controls)`.

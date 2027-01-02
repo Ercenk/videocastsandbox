@@ -58,6 +58,13 @@ for (const path of ['/', '/play', ...assets, ...slugs.flatMap(slug => [`/${slug}
   assert.equal(response.status, 403, path)
   assert.equal(await response.text(), '', path)
 }
+assert.equal(process.env.GAME_HOST_EMAILS, undefined)
+for (const [method, path] of [['GET', '/host'], ['POST', '/host/remove?target=synthetic']]) {
+  const response = await fetch(`http://127.0.0.1:8080${path}`, {
+    method, headers: { Host: 'fixture.example.test', Origin: 'https://fixture.example.test' },
+  })
+  assert.equal(response.status, 404, `Host stays off without its setting: ${method} ${path}`)
+}
 for (const slug of slugs) for (const mode of ['play', 'capture']) {
   const status = await new Promise((resolve, reject) => {
     const client = new WebSocket(`ws://127.0.0.1:8080/${slug}/party?${mode}`, {
@@ -72,7 +79,7 @@ for (const slug of slugs) for (const mode of ['play', 'capture']) {
   })
   assert.equal(status, 403, `${slug}/${mode}`)
 }
-console.log(`Verified ${slugs.length} games: node, read-only, health and unsigned HTTP/socket denials; studio absent.`)
+console.log(`Verified ${slugs.length} games: node, read-only, health, unsigned HTTP/socket denials and disabled host 404; studio absent.`)
 NODE
 
 node .github/ci/runtime-manifest.mjs > "$scratch/expected.json"

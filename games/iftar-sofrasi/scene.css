@@ -14,6 +14,9 @@
   pointer-events: none;
 }
 .iftar-sofrasi .world-labels { z-index: 2 }
+.iftar-sofrasi .iftar-set-toast { position: absolute; z-index: 3; top: 8%; left: 8%; right: 8%; padding: 5px 8px; border: 2px solid #e5a14b; border-radius: 10px; background: #fff0ce; color: #63384f; font-size: clamp(12px, 3cqw, 24px); font-weight: 800; text-align: center; pointer-events: none }
+.iftar-sofrasi .iftar-set-toast[hidden] { display: none }
+.iftar-sofrasi .iftar-table-chat { max-width: 28cqw; padding: 3px 5px; border-radius: 8px 8px 8px 0; background: #fff4dc; color: #63384f; font-size: clamp(12px, 2.5cqw, 22px); text-shadow: none; pointer-events: none }
 .iftar-sofrasi .rival-table-label { box-sizing: border-box; display: grid; width: 29cqw; padding: 3px 5px; border: 1px solid #d59a62; border-radius: 9px; background: #fff0d6ed; color: #633d50; font-size: clamp(12px, 2.5cqw, 26px); line-height: 1.35; text-align: center }
 .rival-table-label strong, .rival-table-label > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: inherit; line-height: inherit }
 .rival-table-label > span { display: flex; justify-content: center; align-items: center; gap: 3px }
@@ -243,6 +246,21 @@
 .iftar-sofrasi .banquet-welcome p { width: fit-content; margin: 6px auto 0; padding: 3px 8px; border-radius: 8px; background: #fff0d6; color: #63384f; text-shadow: none; font-weight: 700 }
 .iftar-sofrasi.iftar-results-intro .seasonal-results { visibility: hidden; pointer-events: none }
 .iftar-sofrasi.iftar-results-intro .banquet-welcome:not([hidden]) { display: block }
+.iftar-sofrasi.results-table-open .iftar-table-chat { display: none }
+.iftar-sofrasi.is-phone:has(.iftar-set-toast:not([hidden])) .competition-sign,
+.iftar-sofrasi.is-phone:has(.iftar-set-toast:not([hidden])) .world-score { visibility: hidden }
+.iftar-sofrasi.is-phone .iftar-set-toast:not([hidden]) { top: calc(var(--safe-top) + 8px); left: 114px; right: 8px; min-height: 44px; display: grid; align-items: center }
+.iftar-sofrasi.is-phone.has-feedback .competition-sign,
+.iftar-sofrasi.is-phone.has-feedback .iftar-set-toast { visibility: hidden }
+.seasonal .iftar-sofrasi.is-phone.has-player .object-feedback { top: calc(var(--safe-top) + 8px) !important; left: 114px !important; right: 8px; width: auto !important; max-width: none; transform: none }
+.iftar-sofrasi.is-phone[data-phase=results] .world-audio { bottom: calc(var(--safe-bottom, 0px) + 2px) }
+@container (max-height: 600px) {
+  .iftar-sofrasi.iftar-phone .banquet-welcome { top: 22% }
+}
+@container (max-height: 520px) {
+  .iftar-sofrasi.iftar-phone .rival-table-label { visibility: hidden }
+  .iftar-sofrasi.iftar-phone .banquet-welcome p { display: none }
+}
 .iftar-sofrasi.is-capture .world-target { display: none }
 .iftar-sofrasi.iftar-phone .course-strip {
   left: 8px;
@@ -283,21 +301,32 @@
 .iftar-sofrasi.iftar-phone .dish-name {
   display: block;
   position: absolute;
-  bottom: 0;
-  left: 0;
-  right: 0;
+  top: calc(50% - 3px);
+  left: 2px;
+  right: 2px;
   color: #63384f;
   background: #fff0d6;
   border-radius: 4px;
-  text-shadow: 0 1px 3px #402238, 0 0 4px #402238;
+  text-shadow: none;
   font-size: 12px;
   font-weight: 800;
-  line-height: 16px;
-  white-space: nowrap;
+  line-height: 14px;
+  white-space: normal;
+  min-height: 28px;
+  text-align: center;
   pointer-events: none;
+}
+.iftar-sofrasi.iftar-phone .dish-name > span {
+  display: block;
+  white-space: nowrap;
+}
+.iftar-sofrasi.iftar-phone .dish-title {
+  font-size: 12px;
+  letter-spacing: clamp(-.02em, calc(1cqw - 3.6px), 0px);
 }
 .iftar-sofrasi.iftar-phone[data-phase=waiting]:not(.is-practicing) .dish-name { visibility: hidden }
 .iftar-sofrasi.iftar-phone .dish-target .dish-tip {
+  display: none;
   inset: auto 0 0;
   transform: none;
   box-sizing: border-box;
@@ -310,9 +339,12 @@
   white-space: normal;
   overflow-wrap: anywhere;
 }
-.iftar-sofrasi.iftar-phone .dish-target:is(:focus-visible, .is-selected) .dish-name { visibility: hidden }
+.iftar-sofrasi.iftar-phone .dish-target:is(:focus-visible, .is-selected) .dish-tip { display: none }
 .iftar-sofrasi.iftar-phone button.world-target.guest-target { width: 52px; height: 44px }
 .iftar-sofrasi.iftar-phone .guest-name { margin-top: 14px; font-size: 12px; line-height: 16px }
+.iftar-sofrasi.iftar-phone .iftar-cook-name { margin-top: 0 }
+.iftar-sofrasi.iftar-phone .rival-table-label { width: 26cqw; margin-top: -14px; padding: 1px; line-height: 1.15 }
+.iftar-sofrasi.iftar-phone .rival-table-label > span { gap: 1px }
 .iftar-sofrasi.iftar-phone.is-practicing:has(.coach-panel[data-step=complete]) .guest-name { visibility: hidden }
 .iftar-sofrasi.iftar-phone .treat-note { font-size: 12px }
 .iftar-sofrasi.iftar-phone .street-name { font-size: 12px; line-height: 16px }

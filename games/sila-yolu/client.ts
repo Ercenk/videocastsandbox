@@ -1,10 +1,11 @@
 import { button, el, gameClient, own, seconds, setText } from '../../src/seasonal-client.ts'
 import { createWorld, icon, worldError, type World } from '../../src/seasonal-world.ts'
 import type { SeasonalState, Visitor } from '../../src/seasonal.ts'
+import { InstancedMesh, Matrix4 } from 'three'
 import {
   meta, presents, wishes, route, roadEvents, eventWindow, elapsedTime, stopAt,
   trunkSlots, trunkCapacity, progress, standings, projectedScore, standingDepth,
-  arrivalOrder, homecomingAt, finishPhase, rivalFeed, driveTime,
+  arrivalOrder, homecomingAt, finishPhase, rivalFeed, driveTime, compareStanding,
 } from './shared.ts'
 import './scene.css'
 
@@ -70,7 +71,15 @@ export default gameClient(meta, (root, controls) => {
   const title = el('h2'), greeting = el('p')
   const skip = button('Karşılamayı geç', () => { skipped = true; refreshWelcome() }, 'sila-skip')
   welcome.append(title, greeting, skip); welcome.hidden = true
-  root.append(cue, sign, itinerary, cargo, welcome, finish)
+  const speedLines = el('div', '', 'sila-speed-lines')
+  speedLines.setAttribute('aria-hidden', 'true')
+  for (let i = 0; i < 12; i++) {
+    const line = el('i')
+    line.style.left = `${i % 2 ? 94 : 3}%`
+    line.style.top = `${i % 6 * 13}%`
+    speedLines.append(line)
+  }
+  root.append(cue, sign, itinerary, cargo, welcome, finish, speedLines)
   let announcedPickup = ''
   let latest: SeasonalState | undefined
   let update: ((state: SeasonalState) => void) | undefined
@@ -152,6 +161,8 @@ export default gameClient(meta, (root, controls) => {
     down = { x: event.clientX, y: event.clientY, id: event.pointerId }
   })
   root.addEventListener('pointerup', event => {
+    const target = event.target instanceof Element ? event.target.closest<HTMLElement>('.sila-lane-target,.sila-present-target') : null
+    if (target && !target.matches(':focus-visible')) queueMicrotask(() => target.blur())
     if (!down || down.id !== event.pointerId) return
     const dx = event.clientX - down.x, dy = event.clientY - down.y
     down = undefined
@@ -167,6 +178,7 @@ export default gameClient(meta, (root, controls) => {
   }, true)
 
   void createWorld(root, 'sila').then(world => {
+    world.soundControl.hidden = !!controls?.capture
     const landscape = world.group()
     const terrain = world.box(palettes[0].ground, 0, -.5, 35, 90, .7, 88, landscape)
     const backdrop = world.group(landscape)
@@ -251,6 +263,7 @@ export default gameClient(meta, (root, controls) => {
         world.box('#f7b755', 0, .65, .11, .15, .16, .03, g)
       } else world.tree(0, 0, .8 + i % 3 * .15, g)
       world.bake(g)
+      if (i % 3 !== 0) world.wind(g)
       return g
     })
     const flowers = world.group(landscape)
@@ -262,9 +275,18 @@ export default gameClient(meta, (root, controls) => {
     world.bake(flowers)
 
     const car = makeCar(world, '#ffb938', true, landscape)
+    car.group.name = 'sila-own-car'
     car.group.position.set(0, 0, 18)
     car.group.scale.setScalar(1.45)
-    const ownLabel = world.label(car.group, 'Sen', 'sila-driver sila-self', 2.7)
+    const dustSeed = world.ball('#eed39c', 0, 0, 0, 1, 1, 1, landscape)
+    dustSeed.visible = false
+    const dustMaterial = dustSeed.material.clone()
+    dustMaterial.transparent = true; dustMaterial.opacity = .32; dustMaterial.depthWrite = false
+    const dust = new InstancedMesh(dustSeed.geometry, dustMaterial, 20)
+    dust.name = 'sila-road-dust'; dust.count = 0; dust.frustumCulled = false
+    landscape.add(dust)
+    const dustMatrix = new Matrix4()
+    const ownLabel = world.label(car.group, 'Sen', 'sila-driver sila-self', 5.3)
     const labelPoint = car.group.position.clone()
     const finishGate = world.group(landscape)
     for (const x of [-5, 5]) {
@@ -275,6 +297,7 @@ export default gameClient(meta, (root, controls) => {
     world.box('#df727f', 0, 3.5, 2, 10, .45, .2, finishGate)
     world.bake(finishGate); finishGate.visible = false
     const trunk = world.group(landscape)
+    let firstTrunk = true
     const cargoObjects: { object: ReturnType<World['group']>; target: HTMLButtonElement }[] = []
     let trunkKey = ''
     const others = Array.from({ length: meta.capacity - 1 }, (_, i) => {
@@ -326,10 +349,10 @@ export default gameClient(meta, (root, controls) => {
       object.position.set(.9, 1.95, .53); object.scale.setScalar(.62)
       const label = world.label(object, '+30', 'sila-wish-spark', 1.45)
       label.setAttribute('aria-label', `Ailenin dileği: ${presents[item].name}, 30 puan`)
-      return { g, label, item }
+      return { g, label, item, portrait }
     })
     const home = makeHomecoming(world)
-    const homeCity = world.label(home.traveller, '', 'sila-home-city', 7)
+    const homeCity = world.label(home.traveller, '', 'sila-home-city', 10)
     homeCity.hidden = true
     let sceneWelcome = false
     let stageIndex = 0
@@ -337,16 +360,38 @@ export default gameClient(meta, (root, controls) => {
     let greetingAge = 0
     let lastServerElapsed = 0
     let visualElapsed = 0
-    let motionElapsed = 0
+    let presentedAt = performance.now(), cameraX = 0, cameraLean = 0, resultAt = 0
     let shownLane = 1
     let activeRound = -1
     let ranked = false, previousRank = -1, previousLane: number | undefined, laneChanges = 0
     let placePop: Animation | undefined
     let previousPhase = ''
+    let presentationPlayer: Visitor | undefined, presentingWinner = false
+    let turnAt = -10, turnDirection = 0, joltAt = -10, passingAt = -10, passingDirection = 0
+    let lastPenalties = 0, roadMotion = 0, shownSunset = -1
+    let lastOrder: string[] = [], passingNames = new Set<string>()
 
     world.frame((time, dt) => {
       const state = latest, p = state && subject(state)
       const playing = state?.phase === 'playing'
+      const moving = !!playing && !p?.arrivedAt && !stopAt(lastServerElapsed)
+      const turnAge = time - turnAt, passingAge = time - passingAt
+      const turn = world.reducedMotion || !moving ? 0 : turnDirection * Math.exp(-Math.max(0, turnAge) * 3.5)
+      const passing = world.reducedMotion || !moving || passingAge < 0 || passingAge > .85
+        ? 0 : Math.sin(passingAge / .85 * Math.PI) * passingDirection
+      root.classList.toggle('is-overtaking', passing > .05)
+      root.classList.toggle('is-being-passed', passing < -.05)
+      if (!world.interacting) {
+        const follow = world.reducedMotion || sceneWelcome || !moving ? 0 : ((p?.lane ?? 1) - 1) * .65
+        cameraX += (follow - cameraX) * (1 - Math.exp(-dt * 7))
+        const lean = -turn * .18 - passing * .045
+        cameraLean += (lean - cameraLean) * (1 - Math.exp(-dt * 9))
+        const push = world.reducedMotion ? 0 : sceneWelcome ? Math.sin(Math.min(1, greetingAge / 3) * Math.PI) * .13
+          + (state?.phase === 'results' ? Math.sin(Math.min(1, (time - resultAt) / 2) * Math.PI) * .1 : 0) : 0
+        world.camera.zoom += (1 + push + Math.abs(passing) * .035 - world.camera.zoom) * (1 - Math.exp(-dt * 6))
+        world.camera.position.set(cameraX, 25, 30); world.camera.up.set(cameraLean, 1, 0).normalize()
+        world.camera.lookAt(cameraX, 0, 0); world.camera.updateProjectionMatrix()
+      }
       const scaling = world.camera.top / (844 / 390 * 10)
       landscape.scale.z = scaling
       const viewport = world.viewport
@@ -355,49 +400,56 @@ export default gameClient(meta, (root, controls) => {
         anchor.position.set((i - 1) * halfWidth(23) * 2 / 3, 0, 23)
         if (viewport.phone) world.place(anchor, 17 + i * 33, (viewport.height - viewport.safeBottom - 84) / viewport.height * 100)
       }
-      wishPortraits.forEach(({ g }, i) => {
+      wishPortraits.forEach(({ g, portrait }, i) => {
         g.position.set(-6.2 + i * 6.2, .2, -5.8)
         if (viewport.phone) {
           const first = Math.min(Math.max(viewport.safeTop + 278, viewport.height * .45), viewport.height - viewport.safeBottom - 250)
           g.position.y = 8
           world.place(g, 9, (first + i * 58) / viewport.height * 100)
         }
+        world.animateCharacter(portrait, 'wave', time + i, dt)
       })
-      visualElapsed += ((p?.arrivedAt ? elapsed : lastServerElapsed) - visualElapsed) * Math.min(1, dt * 14)
-      const moving = !!playing && !p?.arrivedAt && !stopAt(lastServerElapsed)
-      if (moving) motionElapsed = visualElapsed
+      const visualNow = (p?.arrivedAt ? elapsed : lastServerElapsed) + (playing && (moving || p?.arrivedAt) ? performance.now() - presentedAt : 0)
+      visualElapsed += (visualNow - visualElapsed) * Math.min(1, dt * 14)
       const ambient = !state || state.phase === 'waiting'
-      const travel = ambient ? time * .8 : motionElapsed / 1000 * 2.2
+      if (ambient || moving) roadMotion += dt * (ambient ? .8 : time - joltAt < .65 ? 6 : 11)
+      const travel = roadMotion
       landscape.visible = !sceneWelcome
       home.group.visible = sceneWelcome
       home.group.position.z = world.camera.top * .88
       const phoneResults = viewport.phone && sceneWelcome && state?.phase === 'results'
       homeCity.hidden = !phoneResults || !!root.parentElement?.classList.contains('results-table-open')
       if (phoneResults) {
-        const results = root.parentElement?.querySelector('.seasonal-results')
-        const top = results?.querySelector('.results-own')?.getBoundingClientRect().bottom ?? 150
-        const bottom = results?.querySelector('.results-view-actions')?.getBoundingClientRect().top ?? viewport.height - 180
-        world.place(home.group, 50, Math.min(bottom - 28, (top + bottom) / 2 + 24) / viewport.height * 100)
-        setText(homeCity, p?.city ?? '')
-        homeCity.setAttribute('aria-label', `Memleket: ${p?.city ?? ''}. Ailen seni karşılıyor.`)
+        const center = Math.min(viewport.height - viewport.safeBottom - 210, viewport.height * .64)
+        world.place(home.group, 50, center / viewport.height * 100)
+        setText(homeCity, presentationPlayer?.city ?? '')
+        homeCity.setAttribute('aria-label', `Memleket: ${presentationPlayer?.city ?? ''}. Ailen seni karşılıyor.`)
       }
       if (sceneWelcome) {
         greetingAge += dt
-        const t = world.reducedMotion ? 1 : Math.min(1, Math.max(greetingAge, (elapsed - welcomeAt) / 1000) / 2.8)
+        const t = world.reducedMotion ? 1 : Math.min(1, greetingAge / 2.8)
         home.traveller.position.set(-4.9 + t * 4, 0, 3 - t * 1.5)
+        for (const actor of [home.travellerBody, home.sunnyBody]) if (actor.visible)
+          world.animateCharacter(actor, t < 1 ? 'carry' : presentingWinner ? 'wave' : 'hug', time, dt, true)
+        home.carried.visible = t < .85
         home.family.forEach((member, i) => {
           member.visible = i < home.count
           const spread = 1.2 + i * 2.35
           member.position.set(spread, 0, -2.7 + t * 4.2 + i % 2 * .25)
-          member.rotation.z = time ? Math.sin(time * 2 + i) * .025 : 0
+          for (const actor of [...home.regulars[i], ...home.seniors[i]]) if (actor.visible)
+            world.animateCharacter(actor, t < 1 ? 'walk' : presentingWinner ? 'clap' : i === 0 ? 'hug' : 'wave', time + i * .5, dt)
         })
-        home.traveller.rotation.z = time && t < 1 ? Math.sin(time * 8) * .035 : -.08 * t
-        home.arm.rotation.z = -.4 - t * .65
+        home.traveller.rotation.z = 0
+        home.crown.visible = presentingWinner
         return
       }
       const finishing = !!p?.arrivedAt
       finishGate.visible = finishing
-      sun.position.y = 3 + (time ? Math.sin(time * .2) * .12 : 0)
+      const sunset = p ? Math.max(0, Math.min(1, (progress(p, visualElapsed) - .68) / .32)) : 0
+      if (Math.abs(sunset - shownSunset) > .01) {
+        shownSunset = sunset; root.style.setProperty('--sila-sunset', sunset.toFixed(3))
+      }
+      sun.position.y = 3 - sunset * 1.8
       backdrop.position.x = time ? Math.sin(time * .12) * .18 : 0
       for (let i = 0; i < stripes.length; i++) {
         const z = -8 + ((i >> 1) * 2.8 + travel) % 44
@@ -425,11 +477,25 @@ export default gameClient(meta, (root, controls) => {
       const carX = ownFinish?.x ?? (atStop ? -5.2 : (shownLane - 1) * halfWidth(18) * 2 / 3)
       car.group.position.x += (carX - car.group.position.x) * Math.min(1, dt * 12)
       car.group.position.z = ownFinish?.z ?? 18
-      car.group.position.y = moving && time ? Math.sin(time * 12) * .035 : 0
-      car.group.rotation.z = ((p?.lane ?? 1) - shownLane) * -.09
+      const joltAge = time - joltAt
+      const jolt = world.reducedMotion || joltAge < 0 || joltAge > .6 ? 0 : Math.sin(joltAge / .6 * Math.PI) * .38
+      car.group.position.y = world.reducedMotion ? 0 : jolt + (moving && time ? Math.sin(time * 12) * .035 : 0)
+      car.group.rotation.z = -turn * .24 + passing * .035
+      car.group.rotation.x = jolt * .3
+      car.wheels.forEach(wheel => { wheel.rotation.x = moving && !world.reducedMotion ? -roadMotion * 2 : 0 })
+      dust.count = world.reducedMotion || !moving ? 0 : [20, 10, 5][world.stats.quality]
+      for (let i = 0; i < dust.count; i++) {
+        const age = (time * 1.1 + i / dust.count) % 1, size = .12 + age * .42
+        dustMatrix.makeScale(size, size * .65, size).setPosition(
+          car.group.position.x + (i % 2 ? 1 : -1) * (.7 + age * .9),
+          .18 + age * .45, car.group.position.z + 2.7 + age * 6)
+        dust.setMatrixAt(i, dustMatrix)
+      }
+      if (dust.count) dust.instanceMatrix.needsUpdate = true
       car.rack.visible = !!p?.boosts.includes('rack')
       car.tea.visible = !!p?.boosts.includes('tea')
       trunk.position.copy(car.group.position)
+      trunk.rotation.copy(car.group.rotation)
       trunk.scale.setScalar(atStop ? 1 : 1.45)
       if (atStop) trunk.position.set(0, 0, 0)
       cargoObjects.forEach(({ object }, index) => {
@@ -440,6 +506,16 @@ export default gameClient(meta, (root, controls) => {
         } else {
           object.position.set((index % 3 - 1) * .65, 1.3 + Math.floor(index / 6) * .48, 1.5 + Math.floor(index % 6 / 3) * .7)
           object.scale.setScalar(.46)
+          if (!world.reducedMotion && object.userData.rewardAt) {
+            const age = time - object.userData.rewardAt
+            if (age >= 0 && age < .9) {
+              const t = age / .9
+              object.position.y = .2 + (object.position.y - .2) * t + Math.sin(t * Math.PI) * 3.5
+              object.position.z = -3.5 + (object.position.z + 3.5) * t
+              object.position.x *= t
+              object.scale.setScalar(.9 - t * .44)
+            }
+          }
         }
       })
       const rivals = state?.players.filter(player => player.name !== p?.name) ?? []
@@ -452,7 +528,7 @@ export default gameClient(meta, (root, controls) => {
       ownLabel.hidden = !p || sceneWelcome
       if (p) setText(ownLabel, controls?.capture || p.name !== controls?.self() ? `İzlenen: ${p.name}` : p.name === 'Sen' ? 'Sen' : `${p.name} · Sen`)
       if (!ownLabel.hidden) {
-        car.group.getWorldPosition(labelPoint); labelPoint.y += 2.7; labelPoint.project(world.camera)
+        car.group.getWorldPosition(labelPoint); labelPoint.y += 5.3; labelPoint.project(world.camera)
         labels.push({ x: (labelPoint.x + 1) * root.clientWidth / 2, y: (1 - labelPoint.y) * root.clientHeight / 2, width: ownLabel.offsetWidth })
       }
       const ordered = [...others].sort((a, b) => Math.abs(field.findIndex(p => p.name === a.name) - field.findIndex(q => q.name === p?.name))
@@ -467,7 +543,9 @@ export default gameClient(meta, (root, controls) => {
         other.label.dataset.driver = driver.name
         other.label.dataset.rank = String(rank)
         const target = finishing ? finishPosition(driver) : { z: standingDepth(driver, p, field), x: 0 }
-        const z = finishing || world.reducedMotion || !other.placed ? target.z : other.group.position.z + (target.z - other.group.position.z) * Math.min(1, dt * 5)
+        const passingOffset = passingNames.has(driver.name) ? passing * (passing > 0 ? 3 : 1.5) : 0
+        const z = (finishing || world.reducedMotion || !other.placed ? target.z : other.group.position.z
+          + (target.z - other.group.position.z) * Math.min(1, dt * 5)) + passingOffset * Math.min(1, dt * 10)
         const x = finishing ? target.x : (driver.lane - 1) * halfWidth(z) * 2 / 3
         other.group.position.set(x, 0, z)
         other.placed = true
@@ -509,7 +587,7 @@ export default gameClient(meta, (root, controls) => {
         const name = event.kind === 'present' ? presents[event.present].name : 'Yol çalışması · +3 sn'
         setText(label, feedback ? collected ? `${name} alındı` : p!.notice!.message : name)
         if (target) {
-          target.hidden = !visible || !canSteer || lastServerElapsed >= contact
+          target.hidden = !visible || !canSteer || lastServerElapsed >= contact || visualElapsed >= contact
           target.disabled = target.hidden
         }
         if (!visible && !feedback) continue
@@ -530,15 +608,22 @@ export default gameClient(meta, (root, controls) => {
     update = state => {
       latest = state
       const p = subject(state)
-      field = standings(state.players)
+      field = state.phase === 'results' ? [...state.players].sort((a, b) => compareStanding(a, b)) : standings(state.players)
       elapsed = state.phase === 'waiting' ? 0 : Math.max(0, state.now - state.starts)
+      presentedAt = performance.now()
       lastServerElapsed = elapsedTime(state)
       if (Math.abs(lastServerElapsed - visualElapsed) > 1000) visualElapsed = lastServerElapsed
       if (activeRound !== state.round || (state.phase === 'waiting' && previousPhase !== 'waiting')) {
-        activeRound = state.round; lastArrival = 0; motionElapsed = 0; shownLane = p?.lane ?? 1; feed = rivalFeed()
+        activeRound = state.round; lastArrival = 0; shownLane = p?.lane ?? 1; feed = rivalFeed()
         ranked = false; previousRank = -1; previousLane = p?.lane; laneChanges = 0
+        turnAt = joltAt = passingAt = -10; turnDirection = passingDirection = 0
+        lastPenalties = p?.penalties ?? 0; roadMotion = 0; lastOrder = []; passingNames.clear()
         placePop?.cancel()
         others.forEach(other => { other.name = ''; other.placed = false })
+      }
+      if (state.phase !== previousPhase) {
+        world.celebrateAt(state.phase === 'results' ? home.traveller : null)
+        if (state.phase === 'results') { resultAt = performance.now() / 1000; world.sound('win') }
       }
       previousPhase = state.phase
       const playing = state.phase === 'playing'
@@ -547,6 +632,8 @@ export default gameClient(meta, (root, controls) => {
       canSteer = !!controls && !!p && playing && !p.arrivedAt && !controls.capture
       arrival = p?.arrivedAt ?? 0
       welcomeAt = homecomingAt(state.players)
+      presentingWinner = state.phase === 'results' && elapsed >= welcomeAt + 3000
+      presentationPlayer = presentingWinner ? field[0] : p
       const phase = p ? finishPhase(p, state.players, elapsed) : 'road'
       sceneWelcome = welcoming = phase === 'welcome'
       ownLabel.hidden = sceneWelcome || !p
@@ -564,12 +651,16 @@ export default gameClient(meta, (root, controls) => {
           setText(placeNumber, `${rank + 1}.`)
           setText(fieldSize, `/${field.length}`)
           if (previousRank >= 0 && rank !== previousRank && !world.reducedMotion) {
+            if (playing && !p.arrivedAt && !stop) {
+              passingAt = performance.now() / 1000; passingDirection = rank < previousRank ? 1 : -1
+              passingNames = new Set(rank < previousRank ? lastOrder.slice(rank, previousRank) : lastOrder.slice(previousRank + 1, rank + 1))
+            }
             placePop?.cancel()
             placePop = placeNumber.animate([
               { transform: 'scale(1)', color: rank < previousRank ? '#a4ffb9' : '#ffc2b7' },
-              { transform: 'scale(1.2)', color: rank < previousRank ? '#a4ffb9' : '#ffc2b7', offset: .3 },
+              { transform: rank < previousRank ? 'scale(1.45)' : 'scale(1.18)', color: rank < previousRank ? '#a4ffb9' : '#ffc2b7', offset: .3 },
               { transform: 'scale(1)', color: '#fff0b0' },
-            ], { duration: 480, easing: 'ease-out' })
+            ], { duration: 650, easing: 'ease-out' })
           }
           previousRank = rank
         }
@@ -582,7 +673,12 @@ export default gameClient(meta, (root, controls) => {
         }
         sign.dataset.focus = p.name; sign.dataset.place = String(rank + 1); sign.dataset.score = String(projectedScore(p))
         sign.setAttribute('aria-label', `${controls?.capture ? `İzlenen: ${p.name}. ` : ''}${ranked ? `${rank + 1}. sıra, ${field.length} sürücü. ${ahead.getAttribute('aria-label')}. ${behind.getAttribute('aria-label')}.` : `${startMessage.textContent} Hepiniz eşit puandasınız.`} Tahmini ${projectedScore(p)} puan. Eşit puanda varış süresi, sonra Türkçe ad sırası kullanılır.`)
-        if (playing && previousLane !== undefined && p.lane !== previousLane) laneChanges++
+        if (playing && previousLane !== undefined && p.lane !== previousLane) {
+          laneChanges++; world.sound('horn'); turnAt = performance.now() / 1000
+          turnDirection = Math.sign(p.lane - previousLane)
+        }
+        if (playing && p.penalties > lastPenalties) joltAt = performance.now() / 1000
+        lastPenalties = p.penalties; lastOrder = field.map(driver => driver.name)
         previousLane = p.lane
         const arrivals = arrivalOrder(state.players)
         setText(finishTitle, `Memlekete varış · ${arrivals.findIndex(driver => driver.name === p.name) + 1}./${state.players.length}`)
@@ -607,7 +703,9 @@ export default gameClient(meta, (root, controls) => {
         scenery.forEach((g, i) => { g.visible = i === stage })
       }
       const palette = palettes[stage]
-      root.style.background = `linear-gradient(${palette.sky}, ${palette.glow} 58%, ${palette.ground})`
+      root.style.background = sceneWelcome ? 'linear-gradient(#ce819a, #ffc7a0 55%, #7ba36c)'
+        : `linear-gradient(color-mix(in srgb, ${palette.sky}, #ce819a calc(var(--sila-sunset, 0) * 100%)),
+          color-mix(in srgb, ${palette.glow}, #ffc7a0 calc(var(--sila-sunset, 0) * 100%)) 58%, ${palette.ground})`
       const percent = p ? progress(p, elapsed) * 100 : 0
       dots.forEach((dot, i) => {
         dot.classList.toggle('passed', i <= stage)
@@ -648,14 +746,22 @@ export default gameClient(meta, (root, controls) => {
         const key = `${state.round}:${p.trunk.join(',')}`
         if (key !== trunkKey) {
           trunkKey = key
-          cargoObjects.forEach(({ object, target }) => { object.removeFromParent(); target.remove() })
+          const remaining = new Map<number, number>()
+          cargoObjects.forEach(({ object }) => remaining.set(object.userData.item, (remaining.get(object.userData.item) ?? 0) + 1))
+          cargoObjects.forEach(({ object }) => world.removeObject(object))
           cargoObjects.length = 0
           p.trunk.forEach((item, index) => {
             const object = makePresent(world, item, trunk)
+            object.name = 'sila-roof-present'; object.userData.item = item
+            const old = remaining.get(item) ?? 0
+            remaining.set(item, Math.max(0, old - 1))
+            object.userData.rewardAt = !firstTrunk && !old ? performance.now() / 1000 : 0
+            if (object.userData.rewardAt) world.sound('pickup')
             object.traverse(node => {
               if (!('material' in node)) return
               const material = node.material as ReturnType<World['box']>['material']
               material.transparent = true
+              material.depthTest = material.depthWrite = false
               node.renderOrder = 101
             })
             object.position.set((index % 3 - 1) * .65, 1.3 + Math.floor(index / 6) * .48, 1.5 + Math.floor(index % 6 / 3) * .7)
@@ -668,27 +774,32 @@ export default gameClient(meta, (root, controls) => {
             target.dataset.trunkIndex = String(index)
             cargoObjects.push({ object, target })
           })
+          firstTrunk = false
         }
         cargoObjects.forEach(({ target }) => {
           target.hidden = !stop || !canSteer
           target.disabled = !stop || !canSteer
         })
-        const elder = p.family === 'nine' || p.family === 'dede'
-        const count = p.family === 'komşular' ? 3 : p.family === 'kardeşler' ? 2 : 1
+        const scenePlayer = presentationPlayer ?? p
+        const elder = scenePlayer.family === 'nine' || scenePlayer.family === 'dede'
+        const count = scenePlayer.family === 'komşular' ? 3 : scenePlayer.family === 'kardeşler' ? 2 : 1
         home.count = count
         home.family.forEach((member, i) => { member.visible = sceneWelcome && i < count })
         home.seniors.forEach((variants, i) => variants.forEach((member, gender) => {
-          member.visible = elder && i === 0 && gender === (p.family === 'dede' ? 1 : 0)
+          member.visible = elder && i === 0 && gender === (scenePlayer.family === 'dede' ? 1 : 0)
+          world.dressElder(member, gender ? 1 : 2)
         }))
         home.regulars.forEach((variants, i) => variants.forEach((member, gender) => {
-          member.visible = (!elder || i !== 0) && gender === (p.family === 'baba' ? 1 : i % 2)
+          member.visible = (!elder || i !== 0) && gender === (scenePlayer.family === 'baba' ? 1 : i % 2)
         }))
         if (sceneWelcome) {
-          setText(title, `Hoş geldin, ${p.name}!`)
-          const family = ({ anne: 'Annen', baba: 'Baban', nine: 'Ninen', dede: 'Deden', kardeşler: 'Kardeşlerin', komşular: 'Komşuların' } as Record<string, string>)[p.family] ?? 'Ailen'
-          setText(greeting, `${p.city} · ${family} seni bekliyordu.`)
-          home.travellerBody.visible = p.outfit !== 'Güneş'
-          home.sunnyBody.visible = p.outfit === 'Güneş'
+          setText(title, presentingWinner ? `Tebrikler, ${scenePlayer.name}!` : `Hoş geldin, ${scenePlayer.name}!`)
+          const family = ({ anne: 'Annen', baba: 'Baban', nine: 'Ninen', dede: 'Deden', kardeşler: 'Kardeşlerin', komşular: 'Komşuların' } as Record<string, string>)[scenePlayer.family] ?? 'Ailen'
+          setText(greeting, presentingWinner ? `${scenePlayer.score} puan · Yolun birincisi` : `${scenePlayer.city} · ${family} seni bekliyordu.`)
+          home.travellerBody.visible = scenePlayer.outfit !== 'Güneş'
+          home.sunnyBody.visible = scenePlayer.outfit === 'Güneş'
+          const actor = scenePlayer.outfit === 'Güneş' ? home.sunnyBody : home.travellerBody
+          if (home.crown.parent !== actor) actor.add(home.crown, home.carried)
         }
         const app = root.parentElement
         const busy = !!app?.matches('.has-coach,.is-practicing')
@@ -744,6 +855,14 @@ function makeCar(world: World, color: string, ownCar: boolean, parent: ReturnTyp
     world.box('#fff1c0', 0, 1.57, -1.6, .25, .05, .8, g)
   }
   world.bake(g)
+  const wheels = ownCar ? [-1, 1].flatMap(side => [-1.35, 1.35].map(z => {
+    const spokes = world.group(g); spokes.name = 'sila-wheel-spokes'
+    spokes.position.set(side * 1.33, .53, z)
+    world.box('#34536a', 0, 0, 0, .035, .42, .06, spokes)
+    world.box('#34536a', 0, 0, 0, .035, .06, .42, spokes)
+    world.bake(spokes)
+    return spokes
+  })) : []
   const rack = world.group(g)
   for (const x of [-.8, .8]) world.box('#314e5b', x, 2.18, -.05, .1, .18, 1.8, rack)
   for (const z of [-.7, .6]) world.box('#314e5b', 0, 2.3, z, 2, .1, .1, rack)
@@ -762,9 +881,9 @@ function makeCar(world: World, color: string, ownCar: boolean, parent: ReturnTyp
     if (!('material' in node)) return
     const material = node.material as ReturnType<World['box']>['material']
     materials.push(material)
-    if (ownCar) { material.transparent = true; node.renderOrder = 100 }
+    if (ownCar) { material.transparent = true; material.depthTest = material.depthWrite = false; node.renderOrder = 100 }
   })
-  return { group: g, rack, tea, materials }
+  return { group: g, rack, tea, materials, wheels }
 }
 
 function makePresent(world: World, item: number, parent: ReturnType<World['group']>) {
@@ -829,38 +948,35 @@ function makeWorks(world: World, parent: ReturnType<World['group']>) {
 
 function makeHomecoming(world: World) {
   const group = world.group(); group.visible = false
-  world.disk('#76a65a', 0, -.35, 0, 16, .5, group)
-  world.box('#ebcc96', 0, -.02, 0, 5, .12, 16, group)
+  world.disk('#76a65a', 0, -.35, 0, 24, .5, group)
+  world.box('#ebcc96', 0, -.02, 0, 5, .12, 34, group)
   const house = world.house(0, 0, -6.5, group); house.scale.setScalar(2.1)
   world.box('#ffda85', 0, 1.5, -3.72, 1.45, 2.8, .07, group)
   for (const x of [-7, 7]) {
-    world.tree(x, -4, 2.1, group)
+    const tree = world.tree(x, -4, 2.1, group); world.bake(tree); world.wind(tree)
     world.disk('#cf775b', x * .65, .45, -1.5, .55, .8, group)
     for (let i = 0; i < 4; i++) world.ball(i % 2 ? '#f5bc4c' : '#f47f91', x * .65 + Math.sin(i * 2) * .32, 1.05, -1.5 + Math.cos(i * 2) * .3, .24, .25, .24, group)
   }
+  const sunset = world.group(group); sunset.name = 'sila-arrival-sun'
+  world.ball('#ffbd6c', 8, 9, -11, 3.5, 3.5, .35, sunset); world.bake(sunset)
+  world.bake(group)
   const traveller = world.group(group)
   traveller.scale.setScalar(2.6)
   const travellerBody = world.person(1, false, traveller)
+  travellerBody.name = 'sila-traveller-body'; travellerBody.userData.foreground = true
   const sunnyBody = world.person(2, false, traveller); sunnyBody.visible = false
-  const arm = world.group(traveller)
-  arm.position.set(.3, 1.1, .1)
-  world.ball('#36bad2', .27, 0, 0, .38, .14, .15, arm)
-  world.ball('#e3a276', .6, 0, 0, .15, .14, .14, arm)
+  sunnyBody.userData.foreground = true
+  const crown = world.crown(travellerBody); crown.name = 'sila-winner-crown'; crown.visible = false
+  const carried = world.gift(0, travellerBody); carried.position.set(.15, .9, .6); carried.scale.setScalar(.55)
   const family = Array.from({ length: 3 }, (_, i) => {
     const member = world.group(group); member.scale.setScalar(i ? 2.1 : 2.7); return member
   })
   const regulars = family.map((member, i) => [world.person(i, false, member), world.person(i + 1, false, member)])
   const seniors = family.map((member, i) => [world.person(i, true, member), world.person(i + 1, true, member)])
-  const arms = world.group(family[0])
-  for (const s of [-1, 1]) {
-    const sleeve = world.ball('#fa646c', s * .62, 1.05, .25, .32, .15, .16, arms)
-    sleeve.rotation.y = s * -.3
-    world.ball('#f6bd92', s * .9, 1.05, .33, .15, .14, .14, arms)
-  }
   for (let i = 0; i < 4; i++) {
     const gift = world.gift(i, group)
     gift.position.set(-5.4 + i % 2 * 1.1, .05, 3.8 + Math.floor(i / 2) * .9)
     gift.scale.setScalar(.9)
   }
-  return { group, traveller, travellerBody, sunnyBody, arm, family, regulars, seniors, count: 1 }
+  return { group, traveller, travellerBody, sunnyBody, crown, carried, family, regulars, seniors, count: 1 }
 }

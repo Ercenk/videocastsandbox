@@ -103,6 +103,9 @@ try {
     }
     const noScroll = async (target, phase) => {
       assert.equal(await target.evaluate(() => document.documentElement.scrollHeight <= innerHeight && document.documentElement.scrollWidth <= innerWidth), true, `${slug} ${phase}: full scene without page scroll`)
+      if (slug === 'bayram-ziyareti' && target === page && ['playing', 'doorway', 'results'].includes(phase)) {
+        assert.equal(await page.locator('.world-sound').isVisible(), true, `sound control remains available during ${phase}`)
+      }
       if (target === page && ['join', 'lobby', 'doorway', 'playing', 'last-thirty', 'results', 'sharing', 'maximum-capacity results'].includes(phase)) {
         await checkpoint(phase === 'maximum-capacity results' ? 'maximum-capacity-results' : phase)
       }
@@ -447,7 +450,9 @@ try {
       await page.waitForFunction(() => !document.querySelector('.seasonal-app').classList.contains('is-revealing'))
     }
     if (slug === 'sila-yolu') {
-      await page.getByRole('heading', { name: 'Hoş geldin, Ayşe!' }).waitFor()
+      const state = await page.evaluate(() => window.gameState)
+      const winner = competitionView(state.kind, state.players, 'Ayşe').field[0].name
+      await page.getByRole('heading', { name: `Tebrikler, ${winner}!`, exact: true }).waitFor()
       await noScroll(page, 'welcome')
       if (artifacts) await page.screenshot({ path: join(artifacts, `${slug}-welcome.png`) })
       await page.waitForTimeout(3400)
@@ -459,9 +464,16 @@ try {
       }
     }
     if (slug === 'iftar-sofrasi') {
-      assert.equal(await page.locator('.street-name:not([hidden])').count(), 6)
       assert.equal(await page.locator('.seasonal-results').isVisible(), false, 'the banquet is introduced without a score overlay')
       await page.getByRole('heading', { name: 'Sofra hazır, komşum!', exact: true }).waitFor()
+      assert.equal(await page.locator('.street-name:visible').count(), 0, 'lanterns lead the banquet before participant names are revealed')
+      await page.waitForFunction(() => [...document.querySelectorAll('.street-place.street-name')]
+        .filter(node => !node.hidden && node.getBoundingClientRect().width > 0).length === 6)
+      assert.equal(await page.locator('.street-place.street-name:visible').count(), 6, 'all six actual participants are named after the earned-diner reveal')
+      await page.getByRole('button', { name: 'Sıralamayı geç', exact: true }).click()
+      await page.waitForFunction(() => document.querySelector('.seasonal-app')?.dataset.revealComplete === 'true')
+      assert.equal(await page.locator('.results-reveal').isVisible(), false)
+      assert.equal(await page.locator('.seasonal-app').evaluate(app => app.classList.contains('is-revealing')), false)
       await capture.bringToFront()
       await capture.waitForFunction(() => window.gameState?.phase === 'results')
       await capture.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
@@ -494,7 +506,6 @@ try {
       await noScroll(page, 'banquet')
       if (artifacts) await page.screenshot({ path: join(artifacts, `${slug}-banquet.png`) })
       await page.getByText(/Sokağın toplamı:/).waitFor()
-      await page.getByRole('button', { name: 'Sıralamayı geç', exact: true }).click()
       assert.match(await page.locator('.seasonal-results li').first().getAttribute('aria-description'), /Yemek.*Takım.*Konuk.*Sevilen yemek/)
     }
     await nameInk('results')

@@ -121,9 +121,9 @@
   border-block: 2px solid #fff3be;
   border-radius: 4px;
   background: #e76d76;
-  color: #fff8d9;
+  color: #32414d;
   font-size: clamp(18px, 4.7cqw, 42px);
-  text-shadow: 0 2px #a5475e;
+  text-shadow: none;
   box-shadow: 0 3px 0 #ad5363;
   transform: rotate(-1deg);
 }
@@ -223,10 +223,12 @@
 .sila-yolu.sila-results-intro .sila-welcome.is-results { top: 37% }
 
 .sila-yolu.is-phone .sila-scene { touch-action: pinch-zoom }
-.sila-yolu.is-phone .sila-sign { top: calc(var(--safe-top) + 8px); left: 38%; right: 8px; min-height: 60px }
-.sila-yolu.is-phone .sila-ahead, .sila-yolu.is-phone .sila-behind { font-size: 12px; min-height: 20px; padding: 2px 3px }
+.sila-yolu.is-phone .sila-sign { top: calc(var(--safe-top) + 8px); left: 38%; right: 8px; box-sizing: border-box; height: 60px; min-height: 0; padding: 4px 5px }
+.sila-yolu.is-phone .sila-place-number { font-size: 32px }
+.sila-yolu.is-phone .sila-rivals { gap: 4px }
+.sila-yolu.is-phone .sila-ahead, .sila-yolu.is-phone .sila-behind { box-sizing: border-box; font-size: 12px; min-height: 20px; padding: 2px 3px }
 .sila-yolu.is-phone .sila-progress { top: calc(var(--safe-top) + 108px); left: 8px; right: 8px; height: 24px; font-size: 12px }
-.sila-yolu.is-phone .sila-cargo { top: calc(var(--safe-top) + 72px); left: 8px; right: 8px; width: auto; grid-template-columns: 20px minmax(0,1fr); gap: 8px; padding: 4px 8px; min-height: 28px }
+.sila-yolu.is-phone .sila-cargo { top: calc(var(--safe-top) + 72px); left: 8px; right: 8px; box-sizing: border-box; width: auto; grid-template-columns: 20px minmax(0,1fr); gap: 8px; padding: 4px 8px; min-height: 28px }
 .sila-yolu.is-phone .sila-cargo strong { font-size: 12px; line-height: 1.2; white-space: nowrap }
 .sila-yolu.is-phone .sila-trunk-copy { display: flex; align-items: center; gap: 8px }
 .sila-yolu.is-phone .sila-trunk-copy > span { font-size: 12px; line-height: 1.2; margin-top: 0; white-space: nowrap }
@@ -250,3 +252,25 @@
 .sila-yolu.is-phone[data-phase=results] .seasonal-results > button.primary-action { position: static; transform: none; display: block; min-height: 44px; margin: 8px auto 0; font-size: 14px; padding: 6px 12px }
 .sila-yolu.is-phone:not(.sila-results-intro) .sila-welcome.is-results { top: auto; bottom: calc(var(--safe-bottom) + 60px) }
 .sila-yolu.is-phone .sila-welcome.is-results h2 { font-size: 20px }
+
+.sila-yolu .sila-welcome.is-results,
+.sila-yolu.sila-results-intro .sila-welcome.is-results,
+.sila-yolu.has-large-results:not(.sila-results-intro) .sila-welcome.is-results,
+.sila-yolu.is-phone:not(.sila-results-intro) .sila-welcome.is-results {
+  inset: auto 8px calc(var(--safe-bottom, 0px) + 104px);
+  min-height: 64px;
+}
+.sila-yolu .sila-welcome.is-results p { display: block; margin: 6px auto 0 }
+.sila-yolu .sila-speed-lines { position: absolute; inset: 34% 0 15%; z-index: 1; pointer-events: none; opacity: 0 }
+.sila-yolu.is-overtaking .sila-speed-lines { opacity: .85 }
+.sila-yolu.is-being-passed .sila-speed-lines { opacity: .3 }
+.sila-yolu .sila-speed-lines i {
+  position: absolute;
+  width: 3px; height: 70px;
+  border-radius: 3px;
+  background: linear-gradient(transparent, #fff5cf);
+}
+.sila-yolu.is-overtaking .sila-speed-lines i { animation: sila-pass .55s ease-in infinite }
+.sila-yolu.is-being-passed .sila-speed-lines i { animation: sila-pass .8s ease-in infinite reverse }
+@keyframes sila-pass { from { transform: translateY(-30px); opacity: 0 } 30% { opacity: 1 } to { transform: translateY(55px); opacity: 0 } }
+@media (prefers-reduced-motion: reduce) { .sila-yolu .sila-speed-lines { display: none } }

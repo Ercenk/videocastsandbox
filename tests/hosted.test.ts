@@ -74,8 +74,8 @@ function sign(claims = {}, key = keys.privateKey) {
 async function serve(t: TestContext, playtest?: string, fetchKeys: FetchImplementation = async url => {
   assert.equal(url, `${issuer}/cdn-cgi/access/certs`)
   return Response.json({ keys: [{ ...publicKey, kid: 'local' }] })
-}, games?: ReadonlyMap<string, GameDefinition>) {
-  const server = createHostedServer({ ...env, SUNDOWN_PLAYTEST: playtest }, assets, fetchKeys, games)
+}, games?: ReadonlyMap<string, GameDefinition>, hostEmails?: string) {
+  const server = createHostedServer({ ...env, SUNDOWN_PLAYTEST: playtest, GAME_HOST_EMAILS: hostEmails }, assets, fetchKeys, games)
   server.listen(0, '127.0.0.1')
   await once(server, 'listening')
   t.after(() => server.close())
@@ -85,9 +85,10 @@ async function serve(t: TestContext, playtest?: string, fetchKeys: FetchImplemen
   function headers(token?: string, host = env.SUNDOWN_HOSTNAME) {
     return token ? { Host: host, 'Cf-Access-Jwt-Assertion': token } : { Host: host }
   }
-  function http(path: string, token?: string, method = 'GET', host = env.SUNDOWN_HOSTNAME) {
+  function http(path: string, token?: string, method = 'GET', host = env.SUNDOWN_HOSTNAME, from?: string) {
     return new Promise<{ status?: number; body: string; location?: string }>((resolve, reject) => {
-      const req = request({ hostname: '127.0.0.1', port, path, method, headers: headers(token, host) }, res => {
+      const req = request({ hostname: '127.0.0.1', port, path, method,
+        headers: { ...headers(token, host), ...(from && { Origin: from }) } }, res => {
         let body = ''
         res.on('data', chunk => { body += chunk })
         res.on('end', () => resolve({ status: res.statusCode, body,
@@ -105,6 +106,76 @@ async function serve(t: TestContext, playtest?: string, fetchKeys: FetchImplemen
   return { http, ws }
 }
 
+  test('host page, data and actions are hidden when disabled or claims are missing, forged or non-host', async t => {
+    const token = await sign(alice)
+    const disabled = await serve(t, 'true')
+    const allowed = await serve(t, 'true', undefined, undefined, alice.email)
+    const forged = await generateKeyPair('RS256')
+    for (const path of ['/host', '/host/data', '/host/remove?target=unknown']) {
+      const method = path.includes('remove') ? 'POST' : 'GET'
+      assert.equal((await disabled.http(path, token, method, undefined, origin)).status, 404)
+      for (const claim of [undefined, 'malformed', await sign(), await sign(bob), await sign(alice, forged.privateKey)]) {
+        assert.equal((await allowed.http(path, claim, method, undefined, origin)).status, 404)
+      }
+      assert.equal((await allowed.http(path, token, method, undefined, 'https://other.example.test')).status, 403)
+    }
+    assert.equal((await allowed.http('/host', token)).status, 200)
+    assert.deepEqual(JSON.parse((await allowed.http('/host/data', token)).body), { people: [] })
+    assert.equal((await allowed.http('/host/remove?target=unknown', token, 'POST')).status, 403)
+    assert.equal((await allowed.http('/host/remove?target=unknown', token, 'POST', undefined, origin)).status, 204)
+  })
+
+  test('host feature is off by default and server marks pre-join pages only when enabled', async t => {
+    const off = await serve(t, 'true')
+    const on = await serve(t, 'true', undefined, undefined, alice.email)
+    const token = await sign(bob)
+    for (const path of ['/pool/play', '/bayram-ziyareti/play', '/iftar-sofrasi/play', '/sila-yolu/play']) {
+      assert.doesNotMatch((await off.http(path, token)).body, /game-host-enabled/)
+      assert.match((await on.http(path, token)).body, /name="game-host-enabled" content="true"/)
+    }
+    assert.doesNotMatch((await on.http('/host', await sign(alice))).body, /@example\.test|fixture-subject/)
+  })
+
+  test('host removes all Pool tabs, releases name/seat, prevents self-removal and permits explicit later rejoin', { timeout: 5000 }, async t => {
+    const { http, ws } = await serve(t, 'true', undefined, undefined, alice.email)
+    const host = await sign(alice), token = await sign(bob)
+    const hostPlayer = connect(ws(host, play))
+    await hostPlayer.state()
+    hostPlayer.send(join('Host'))
+    await hostPlayer.state()
+    const capture = connect(ws(token))
+    assert.equal((await capture.state()).self, undefined)
+    const a = connect(ws(token, play))
+    await a.state()
+    a.send(join('Fikret'))
+    await a.state()
+    const tab = connect(ws(token, play))
+    assert.equal((await tab.state()).self, 'Fikret')
+    let captureClosed = 0
+    capture.client.once('close', code => { captureClosed = code })
+    const people = JSON.parse((await http('/host/data', host)).body).people
+    const target = people.find((p: { email: string }) => p.email === bob.email)
+    const self = people.find((p: { email: string }) => p.email === alice.email)
+    assert.equal(target.handle, 'Fikret')
+    assert.equal(target.game, 'pool')
+    assert.equal(target.status, 'playing')
+    assert.equal(self.removable, false)
+    assert.equal((await http(`/host/remove?target=${self.target}`, host, 'POST', undefined, origin)).status, 403)
+    const closed = [once(a.client, 'close'), once(tab.client, 'close')]
+    assert.equal((await http(`/host/remove?target=${target.target}`, host, 'POST', undefined, origin)).status, 204)
+    for (const [code] of await Promise.all(closed)) assert.equal(code, 4001)
+    await new Promise(resolve => setTimeout(resolve, 50))
+    assert.equal(captureClosed, 4001, 'removal must disconnect the same identity’s read-only tabs too')
+    assert.equal((await http(`/host/remove?target=${target.target}`, host, 'POST', undefined, origin)).status, 204)
+    const counts = JSON.parse((await http('/availability', host)).body)
+    assert.equal(counts.games.find((g: { slug: string }) => g.slug === 'pool').taken, 1)
+    assert.doesNotMatch(JSON.stringify(counts), /@|email/)
+    const later = connect(ws(token, play))
+    const before = await later.state()
+    assert.equal(before.self, null)
+    later.send(join('Fikret'))
+    assert.equal((await later.state()).self, 'Fikret')
+  })
 function connect<S extends Snapshot = Party>(client: WebSocket) {
   const frames = on(client, 'message', { close: ['close'] })
   async function read(): Promise<Message<S>> {
@@ -492,4 +563,58 @@ test('play connection expires with its Access assertion', { timeout: 5_000 }, as
   const client = ws(await sign({ ...alice, exp: Math.floor(Date.now() / 1000) + 2 }), play)
   await once(client, 'message')
   assert.equal((await once(client, 'close'))[0], 1008)
+})
+
+test('host data reports seasonal watching, break and disconnected without losing a private-room holder', { timeout: 5000 }, async t => {
+  let now = Date.now()
+  t.mock.method(Date, 'now', () => now)
+  const { http, ws } = await serve(t, 'true', undefined, new Map([['iftar-sofrasi', iftar]]), alice.email)
+  const host = await sign(alice), token = await sign(bob)
+  const path = '/iftar-sofrasi/party?play&room=aaaaaaaaaaaaaaaa'
+  const a = connect<SeasonalState>(ws(token, path))
+  await a.state()
+  a.send({ type: 'join', name: 'Fikret', text: 'katıl' })
+  await a.state()
+  now += 10_001
+  const watcher = connect<SeasonalState>(ws(host, path))
+  assert.equal((await watcher.state()).phase, 'playing')
+  watcher.send({ type: 'join', name: 'Çağrı', text: 'katıl' })
+  await watcher.state()
+  async function people() {
+    const response = await http('/host/data', host)
+    assert.equal(response.status, 200)
+    return JSON.parse(response.body).people as { target: string; handle: string; email: string; status: string }[]
+  }
+  assert.equal((await people()).find(p => p.email === alice.email)?.status, 'watching')
+  watcher.send({ type: 'action', action: { kind: 'pause' } })
+  await watcher.state()
+  assert.equal((await people()).find(p => p.email === alice.email)?.status, 'break')
+  a.client.close()
+  await once(a.client, 'close')
+  assert.equal((await people()).find(p => p.email === bob.email)?.status, 'disconnected')
+  const unjoinedTab = connect<SeasonalState>(ws(token, '/iftar-sofrasi/party?play&room=bbbbbbbbbbbbbbbb'))
+  await unjoinedTab.state()
+  const holder = (await people()).find(p => p.email === bob.email)
+  assert.equal(holder?.handle, 'Fikret')
+  const closed = once(unjoinedTab.client, 'close')
+  assert.equal((await http(`/host/remove?target=${holder!.target}`, host, 'POST', undefined, origin)).status, 204)
+  assert.equal((await closed)[0], 4001)
+  assert.equal((await people()).find(p => p.email === bob.email), undefined)
+  assert.equal((await people()).find(p => p.email === alice.email)?.status, 'break')
+})
+
+test('host data uses the latest verified sign-in email on a restored identity', async t => {
+  const { http, ws } = await serve(t, 'true', undefined, undefined, alice.email)
+  const a = connect(ws(await sign(bob), play))
+  await a.state()
+  a.send(join('Fikret'))
+  await a.state()
+  a.client.close()
+  await once(a.client, 'close')
+  const changed = { ...bob, email: 'updated@example.test' }
+  const restored = connect(ws(await sign(changed), play))
+  assert.equal((await restored.state()).self, 'Fikret')
+  const response = await http('/host/data', await sign(alice))
+  assert.equal(response.status, 200)
+  assert.equal(JSON.parse(response.body).people[0].email, changed.email)
 })

@@ -416,6 +416,9 @@ export function seasonalShell(game: GameClient, slug: string, hosted: boolean) {
   dock.append(more, recordsButton)
   tableActions.append(resultsMore)
   join.append(boundary)
+  if (!capture && document.querySelector('meta[name="game-host-enabled"][content="true"]')) {
+    join.append(el('p', 'Oyun ev sahibi giriş e-posta adresini görebilir.', 'game-host-notice'))
+  }
   join.prepend(error)
   app.append(stage, header, hero, greeting, join, settings, neighbours, results, watching, sharing, dock, secondary, returningNotice)
   settings.hidden = sharing.hidden = results.hidden = true
@@ -473,6 +476,17 @@ export function seasonalShell(game: GameClient, slug: string, hosted: boolean) {
       present(state, initial); initial = false; retry = 1000
     }
     socket.onclose = event => {
+      if (event.code === 4001) {
+        awaitingPlace = false
+        pendingProfile = false
+        self = null
+        join.hidden = capture
+        app.classList.remove('has-player')
+        connection.textContent = 'Bağlantı kesildi'
+        error.textContent = 'Oyun ev sahibi seni çıkardı. Yeniden katılmak istersen sayfayı yenile.'
+        join.prepend(error)
+        return
+      }
       connection.textContent = 'Yeniden bağlanıyor…'
       if (![1011, 1013].includes(event.code) || !error.textContent) {
         error.textContent = 'Bağlantı kesildi. 30 saniye içinde dönersen kaldığın yerden devam edersin.'

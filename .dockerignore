@@ -16,4 +16,6 @@
 !server/seasonal-socket.ts
 !server/sessions.ts
 !server/records.ts
+!server/host.ts
+!server/name-filter.ts
 **/.env*
